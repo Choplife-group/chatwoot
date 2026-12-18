@@ -12,6 +12,10 @@ import {
   PORTAL_PERMISSIONS,
 } from 'dashboard/constants/permissions.js';
 
+// Where an account opens after sign-in: Insights when the account has it, else conversations
+export const accountLandingPath = account =>
+  account?.insights ? 'reports/insights' : 'dashboard';
+
 export const routeIsAccessibleFor = (route, userPermissions = []) => {
   const { meta: { permissions: routePermissions = [] } = {} } = route;
   return hasPermissions(routePermissions, userPermissions);
@@ -94,6 +98,7 @@ export const isAConversationRoute = (
     'inbox_dashboard',
     'label_conversations',
     'team_conversations',
+    'market_conversations',
     'folder_conversations',
     'conversation_participating',
   ];
@@ -104,6 +109,7 @@ export const isAConversationRoute = (
     'conversation_through_inbox',
     'conversations_through_label',
     'conversations_through_team',
+    'conversations_through_market',
     'conversations_through_folders',
     'conversation_through_participating',
   ];
@@ -128,6 +134,8 @@ export const getConversationDashboardRoute = routeName => {
       return 'label_conversations';
     case 'conversations_through_team':
       return 'team_conversations';
+    case 'conversations_through_market':
+      return 'market_conversations';
     case 'conversations_through_folders':
       return 'folder_conversations';
     case 'conversation_through_participating':
@@ -153,5 +161,6 @@ export const isUpgradePageBypassRoute = routeName =>
     'billing_settings_index',
     'settings_inbox_list',
     'general_settings_index',
+    'security_settings_index',
     'agent_list',
   ].includes(routeName);

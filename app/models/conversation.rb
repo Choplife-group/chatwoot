@@ -18,6 +18,7 @@
 #  status                 :integer          default("open"), not null
 #  status_changed_at      :datetime
 #  uuid                   :uuid             not null
+#  vip                    :boolean          default(FALSE), not null
 #  waiting_since          :datetime
 #  created_at             :datetime         not null
 #  updated_at             :datetime         not null
@@ -25,10 +26,12 @@
 #  assignee_agent_bot_id  :bigint
 #  assignee_id            :integer
 #  campaign_id            :bigint
+#  category_id            :bigint
 #  contact_id             :bigint
 #  contact_inbox_id       :bigint
 #  display_id             :integer          not null
 #  inbox_id               :integer          not null
+#  market_id              :bigint
 #  sla_policy_id          :bigint
 #  team_id                :bigint
 #
@@ -36,7 +39,10 @@
 #
 #  conv_acid_inbid_stat_asgnid_idx                    (account_id,inbox_id,status,assignee_id)
 #  index_conversations_on_account_id                  (account_id)
+#  index_conversations_on_account_id_and_category_id  (account_id,category_id)
 #  index_conversations_on_account_id_and_display_id   (account_id,display_id) UNIQUE
+#  index_conversations_on_account_id_and_market_id    (account_id,market_id)
+#  index_conversations_on_account_id_and_vip          (account_id,vip) WHERE vip
 #  index_conversations_on_assignee_id_and_account_id  (assignee_id,account_id)
 #  index_conversations_on_campaign_id                 (campaign_id)
 #  index_conversations_on_contact_id                  (contact_id)
@@ -60,6 +66,9 @@ class Conversation < ApplicationRecord
   include AssignmentHandler
   include AutoAssignmentHandler
   include ActivityMessageHandler
+  include MarketHandler
+  include CategoryHandler
+  include VipHandler
   include UrlHelper
   include SortHandler
   include PushDataHelper
@@ -137,6 +146,7 @@ class Conversation < ApplicationRecord
   before_save :set_status_changed_at
   before_create :determine_conversation_status
   before_create :ensure_waiting_since
+  after_create :mark_contact_as_lead
 
   after_update_commit :execute_after_update_commit_callbacks
   after_create_commit :notify_conversation_creation
@@ -181,6 +191,10 @@ class Conversation < ApplicationRecord
   end
 
   def bot_handoff!(dispatch_event: true)
+    # Best-effort eligibility check, not a lock against concurrent takeovers.
+    # The dashboard checks assignment/status again before playing the alert.
+    return false unless pending?
+
     update(waiting_since: Time.current) if waiting_since.blank?
     self.ai_assignee = nil
     open!
@@ -294,6 +308,10 @@ class Conversation < ApplicationRecord
     self.waiting_since = created_at
   end
 
+  def mark_contact_as_lead
+    contact.update(contact_type: :lead) if contact.visitor?
+  end
+
   def validate_additional_attributes
     self.additional_attributes = {} unless additional_attributes.is_a?(Hash)
   end
@@ -342,7 +360,7 @@ class Conversation < ApplicationRecord
 
   def list_of_keys
     %w[team_id assignee_id assignee_agent_bot_id ai_assignee_type status snoozed_until custom_attributes label_list waiting_since
-       first_reply_created_at priority]
+       first_reply_created_at priority vip]
   end
 
   def allowed_keys?
@@ -434,3 +452,5 @@ end
 Conversation.include_mod_with('Audit::Conversation')
 Conversation.include_mod_with('Concerns::Conversation')
 Conversation.prepend_mod_with('Conversation')
+
+Conversation.include(ChopwinAudited)

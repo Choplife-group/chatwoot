@@ -1,3 +1,4 @@
+# rubocop:disable Metrics/ClassLength -- one handler per realtime event
 class ActionCableListener < BaseListener
   include Events::Types
 
@@ -41,7 +42,7 @@ class ActionCableListener < BaseListener
   def message_created(event)
     message, account = extract_message_and_account(event)
     conversation = message.conversation
-    tokens = user_tokens(account, conversation.inbox.members) + contact_tokens(conversation.contact_inbox, message)
+    tokens = user_tokens(account, conversation_audience(conversation)) + contact_tokens(conversation.contact_inbox, message)
 
     broadcast(account, tokens, MESSAGE_CREATED, message.push_event_data)
   end
@@ -49,7 +50,7 @@ class ActionCableListener < BaseListener
   def message_updated(event)
     message, account = extract_message_and_account(event)
     conversation = message.conversation
-    tokens = user_tokens(account, conversation.inbox.members) + contact_tokens(conversation.contact_inbox, message)
+    tokens = user_tokens(account, conversation_audience(conversation)) + contact_tokens(conversation.contact_inbox, message)
 
     broadcast(account, tokens, MESSAGE_UPDATED, message.push_event_data.merge(previous_changes: event.data[:previous_changes]))
   end
@@ -57,35 +58,36 @@ class ActionCableListener < BaseListener
   def first_reply_created(event)
     message, account = extract_message_and_account(event)
     conversation = message.conversation
-    tokens = user_tokens(account, conversation.inbox.members)
+    tokens = user_tokens(account, conversation_audience(conversation))
 
     broadcast(account, tokens, FIRST_REPLY_CREATED, message.push_event_data)
   end
 
   def conversation_created(event)
     conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members) + contact_inbox_tokens(conversation.contact_inbox)
+    tokens = user_tokens(account, conversation_audience(conversation)) + contact_inbox_tokens(conversation.contact_inbox)
 
     broadcast(account, tokens, CONVERSATION_CREATED, conversation.push_event_data)
   end
 
-  def conversation_read(event)
-    conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members)
+  def conversation_bot_handoff(event)
+    broadcast_to_inbox_members(event, CONVERSATION_BOT_HANDOFF)
+  end
 
-    broadcast(account, tokens, CONVERSATION_READ, conversation.push_event_data)
+  def conversation_read(event)
+    broadcast_to_inbox_members(event, CONVERSATION_READ)
   end
 
   def conversation_status_changed(event)
     conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members) + contact_inbox_tokens(conversation.contact_inbox)
+    tokens = user_tokens(account, conversation_audience(conversation)) + contact_inbox_tokens(conversation.contact_inbox)
 
     broadcast(account, tokens, CONVERSATION_STATUS_CHANGED, conversation.push_event_data)
   end
 
   def conversation_updated(event)
     conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members) + contact_inbox_tokens(conversation.contact_inbox)
+    tokens = user_tokens(account, conversation_audience(conversation)) + contact_inbox_tokens(conversation.contact_inbox)
 
     broadcast(account, tokens, CONVERSATION_UPDATED, conversation.push_event_data)
   end
@@ -132,24 +134,22 @@ class ActionCableListener < BaseListener
   end
 
   def assignee_changed(event)
-    conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members)
-
-    broadcast(account, tokens, ASSIGNEE_CHANGED, conversation.push_event_data)
+    # Model callbacks identify automatic assignment (auto-assignment or automation
+    # rules) by performed_by. The V2 AssignmentService also dispatches an event with
+    # user (the assigned agent, NOT the performer). Neither requires inferring
+    # automation from a missing Current.user.
+    automatic_assignment = [Inbox, AssignmentPolicy, AutomationRule].include?(event.data[:performed_by].class) || event.data[:user].present?
+    broadcast_to_inbox_members(event, ASSIGNEE_CHANGED, automatic_assignment: automatic_assignment)
+    broadcast_access_removed(event)
   end
 
   def team_changed(event)
-    conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members)
-
-    broadcast(account, tokens, TEAM_CHANGED, conversation.push_event_data)
+    broadcast_to_inbox_members(event, TEAM_CHANGED)
+    broadcast_access_removed(event)
   end
 
   def conversation_contact_changed(event)
-    conversation, account = extract_conversation_and_account(event)
-    tokens = user_tokens(account, conversation.inbox.members)
-
-    broadcast(account, tokens, CONVERSATION_CONTACT_CHANGED, conversation.push_event_data)
+    broadcast_to_inbox_members(event, CONVERSATION_CONTACT_CHANGED)
   end
 
   def contact_created(event)
@@ -184,6 +184,24 @@ class ActionCableListener < BaseListener
 
   private
 
+  def broadcast_to_inbox_members(event, event_name, **metadata)
+    conversation, account = extract_conversation_and_account(event)
+
+    broadcast(account, user_tokens(account, conversation_audience(conversation)), event_name, conversation.push_event_data.merge(metadata))
+  end
+
+  def conversation_audience(conversation)
+    ::Conversations::AudienceService.new(conversation: conversation).users
+  end
+
+  # Only the id, as these people can no longer see the conversation
+  def broadcast_access_removed(event)
+    conversation, account = extract_conversation_and_account(event)
+    users = ::Conversations::AudienceService.new(conversation: conversation).removed_users(event.data[:changed_attributes])
+
+    broadcast(account, users.pluck(:pubsub_token), CONVERSATION_ACCESS_REMOVED, { id: conversation.display_id })
+  end
+
   def account_token(account)
     "account_#{account.id}"
   end
@@ -195,7 +213,7 @@ class ActionCableListener < BaseListener
                            user.pubsub_token
                          end
 
-    tokens = user_tokens(account, conversation.inbox.members) + [conversation.contact_inbox.pubsub_token]
+    tokens = user_tokens(account, conversation_audience(conversation)) + [conversation.contact_inbox.pubsub_token]
     current_user_token.present? ? tokens - [current_user_token] : tokens
   end
 
@@ -232,3 +250,4 @@ class ActionCableListener < BaseListener
 end
 
 ActionCableListener.prepend_mod_with('ActionCableListener')
+# rubocop:enable Metrics/ClassLength

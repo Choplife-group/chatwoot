@@ -1,13 +1,13 @@
 <script>
 // utils and composables
 import { login } from '../../api/auth';
+import { getLoginRedirectURL } from '../../helpers/AuthHelper';
 import { mapGetters } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { required, email } from '@vuelidate/validators';
 import { useVuelidate } from '@vuelidate/core';
 import { SESSION_STORAGE_KEYS } from 'dashboard/constants/sessionStorage';
 import SessionStorage from 'shared/helpers/sessionStorage';
-import { useBranding } from 'shared/composables/useBranding';
 import AnalyticsHelper from 'dashboard/helper/AnalyticsHelper';
 import { SESSION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 
@@ -19,6 +19,7 @@ import Spinner from 'shared/components/Spinner.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import MfaVerification from 'dashboard/components/auth/MfaVerification.vue';
+import MfaEnforcedSetup from 'dashboard/components/auth/MfaEnforcedSetup.vue';
 import SessionLimitOverlay from 'dashboard/components/auth/SessionLimitOverlay.vue';
 
 const ERROR_MESSAGES = {
@@ -31,6 +32,7 @@ const ERROR_MESSAGES = {
 const IMPERSONATION_URL_SEARCH_KEY = 'impersonation';
 const USER_NOT_CONFIRMED_ERROR_CODE = 'user_not_confirmed';
 const AUTH_ERROR_TOAST_DURATION = 6000;
+const CHOPWIN_LOCKUP_LOGO = '/brand-assets/chopwin_lockup.svg';
 
 export default {
   components: {
@@ -40,6 +42,7 @@ export default {
     NextButton,
     SimpleDivider,
     MfaVerification,
+    MfaEnforcedSetup,
     SessionLimitOverlay,
     Icon,
   },
@@ -51,9 +54,8 @@ export default {
     authError: { type: String, default: '' },
   },
   setup() {
-    const { replaceInstallationName } = useBranding();
     return {
-      replaceInstallationName,
+      lockupLogo: CHOPWIN_LOCKUP_LOGO,
       v$: useVuelidate(),
     };
   },
@@ -73,6 +75,11 @@ export default {
       error: '',
       mfaRequired: false,
       mfaToken: null,
+      mfaSetupRequired: false,
+      mfaSetupToken: null,
+      mfaProvisioningUrl: null,
+      mfaSecret: null,
+      verificationChannel: null,
       sessionsLimitReached: false,
       limitedSessions: [],
     };
@@ -191,6 +198,17 @@ export default {
             this.loginApi.showLoading = false;
             this.mfaRequired = true;
             this.mfaToken = result.mfaToken;
+            this.verificationChannel = result.verificationChannel || null;
+            return;
+          }
+
+          // Check if the account enforces MFA and setup is pending
+          if (result?.mfaSetupRequired) {
+            this.loginApi.showLoading = false;
+            this.mfaSetupRequired = true;
+            this.mfaSetupToken = result.mfaSetupToken;
+            this.mfaProvisioningUrl = result.provisioningUrl;
+            this.mfaSecret = result.secret;
             return;
           }
 
@@ -234,15 +252,47 @@ export default {
 
       this.submitLogin();
     },
-    handleMfaVerified() {
-      // MFA verification successful, continue with login
+    handleMfaVerified(data) {
+      // Verification successful; honor the requested account/conversation link
+      // the same way the direct-login path does, instead of always going to /app.
       this.handleImpersonation();
-      window.location = '/app';
+      window.location = getLoginRedirectURL({
+        ssoAccountId: this.ssoAccountId,
+        ssoConversationId: this.ssoConversationId,
+        user: data?.data,
+      });
     },
     handleMfaCancel() {
       // User cancelled MFA, reset state
       this.mfaRequired = false;
       this.mfaToken = null;
+      this.verificationChannel = null;
+      this.credentials.password = '';
+    },
+    // Device verification passed but the account still requires enrolment;
+    // swap the challenge screen for the setup wizard.
+    handleMfaSetupRequired(data) {
+      this.mfaRequired = false;
+      this.mfaToken = null;
+      this.verificationChannel = null;
+      this.mfaSetupRequired = true;
+      this.mfaSetupToken = data.mfa_setup_token;
+      this.mfaProvisioningUrl = data.provisioning_url;
+      this.mfaSecret = data.secret;
+    },
+    handleMfaSetupVerified(data) {
+      this.handleImpersonation();
+      window.location = getLoginRedirectURL({
+        ssoAccountId: this.ssoAccountId,
+        ssoConversationId: this.ssoConversationId,
+        user: data?.data,
+      });
+    },
+    handleMfaSetupCancel() {
+      this.mfaSetupRequired = false;
+      this.mfaSetupToken = null;
+      this.mfaProvisioningUrl = null;
+      this.mfaSecret = null;
       this.credentials.password = '';
     },
     retryLoginWithParams(extraParams) {
@@ -262,6 +312,13 @@ export default {
       this.loginApi.showLoading = true;
       login(credentials)
         .then(result => {
+          if (result?.mfaRequired) {
+            this.loginApi.showLoading = false;
+            this.mfaRequired = true;
+            this.mfaToken = result.mfaToken;
+            this.verificationChannel = result.verificationChannel || null;
+            return;
+          }
           if (result?.sessionsLimitReached) {
             this.loginApi.showLoading = false;
             this.sessionsLimitReached = true;
@@ -296,9 +353,113 @@ export default {
 
 <template>
   <main
-    class="flex flex-col w-full min-h-screen py-20 bg-n-brand/5 dark:bg-n-background sm:px-6 lg:px-8"
+    class="flex flex-col items-center justify-center w-full min-h-screen px-4 py-12 bg-n-background"
   >
-    <section class="max-w-5xl mx-auto">
+    <!-- Regular Login Section -->
+    <section
+      v-if="!sessionsLimitReached && !mfaRequired && !mfaSetupRequired"
+      class="grid w-full max-w-md overflow-hidden bg-white md:max-w-4xl md:grid-cols-2 dark:bg-n-solid-2 rounded-3xl sm:shadow-lg"
+      :class="{ 'animate-wiggle': loginApi.hasErrored }"
+    >
+      <div class="flex items-center justify-center p-8 md:p-12 bg-n-brand">
+        <img
+          :src="lockupLogo"
+          :alt="globalConfig.installationName"
+          class="w-auto h-40 md:h-72"
+        />
+      </div>
+      <div class="flex flex-col gap-8 p-6 sm:p-10">
+        <div>
+          <h2 class="text-3xl font-bold uppercase font-heading text-n-slate-12">
+            {{ globalConfig.installationName }}
+          </h2>
+          <p class="mt-1 text-sm text-n-slate-11">
+            {{ $t('LOGIN.SUBTITLE') }}
+          </p>
+          <p v-if="showSignupLink" class="mt-2 text-sm text-n-slate-11">
+            {{ $t('COMMON.OR') }}
+            <router-link to="auth/signup" class="lowercase text-n-brand">
+              {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
+            </router-link>
+          </p>
+        </div>
+        <div v-if="!email" class="flex flex-col gap-8">
+          <div
+            v-if="showGoogleOAuth || showSamlLogin"
+            class="flex flex-col gap-4"
+          >
+            <GoogleOAuthButton v-if="showGoogleOAuth" />
+            <router-link
+              v-if="showSamlLogin"
+              to="/app/login/sso"
+              class="inline-flex items-center justify-center w-full px-4 py-3 rounded-md shadow-sm bg-n-background dark:bg-n-solid-3 ring-1 ring-inset ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2"
+            >
+              <Icon
+                icon="i-lucide-lock-keyhole"
+                class="size-5 text-n-slate-11"
+              />
+              <span class="text-base font-medium ms-2 text-n-slate-12">
+                {{ $t('LOGIN.SAML.LABEL') }}
+              </span>
+            </router-link>
+            <SimpleDivider :label="$t('COMMON.OR')" class="uppercase" />
+          </div>
+          <form class="flex flex-col gap-8" @submit.prevent="submitFormLogin">
+            <div class="flex flex-col gap-5">
+              <FormInput
+                v-model="credentials.email"
+                name="email_address"
+                type="text"
+                data-testid="email_input"
+                :tabindex="1"
+                required
+                :label="$t('LOGIN.EMAIL.LABEL')"
+                :placeholder="$t('LOGIN.EMAIL.PLACEHOLDER')"
+                :has-error="v$.credentials.email.$error"
+                @input="v$.credentials.email.$touch"
+              />
+              <FormInput
+                v-model="credentials.password"
+                type="password"
+                name="password"
+                data-testid="password_input"
+                required
+                :tabindex="2"
+                :label="$t('LOGIN.PASSWORD.LABEL')"
+                :placeholder="$t('LOGIN.PASSWORD.PLACEHOLDER')"
+                :has-error="v$.credentials.password.$error"
+                @input="v$.credentials.password.$touch"
+              />
+            </div>
+            <div class="flex flex-col gap-4">
+              <NextButton
+                lg
+                type="submit"
+                data-testid="submit_button"
+                class="w-full"
+                :tabindex="3"
+                :label="$t('LOGIN.SUBMIT')"
+                :disabled="loginApi.showLoading"
+                :is-loading="loginApi.showLoading"
+              />
+              <router-link
+                v-if="!globalConfig.disableUserProfileUpdate"
+                to="auth/reset/password"
+                class="text-sm font-medium text-center text-n-slate-12 hover:text-n-brand"
+                tabindex="4"
+              >
+                {{ $t('LOGIN.FORGOT_PASSWORD') }}
+              </router-link>
+            </div>
+          </form>
+        </div>
+        <div v-else class="flex items-center justify-center">
+          <Spinner color-scheme="primary" size="" />
+        </div>
+      </div>
+    </section>
+
+    <template v-else>
       <img
         :src="globalConfig.logo"
         :alt="globalConfig.installationName"
@@ -310,118 +471,38 @@ export default {
         :alt="globalConfig.installationName"
         class="hidden w-auto h-8 mx-auto dark:block"
       />
-      <h2 class="mt-6 text-3xl font-medium text-center text-n-slate-12">
-        {{ replaceInstallationName($t('LOGIN.TITLE')) }}
-      </h2>
-      <p v-if="showSignupLink" class="mt-3 text-sm text-center text-n-slate-11">
-        {{ $t('COMMON.OR') }}
-        <router-link to="auth/signup" class="lowercase text-link text-n-brand">
-          {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
-        </router-link>
-      </p>
-    </section>
 
-    <!-- Session Limit Section -->
-    <section v-if="sessionsLimitReached" class="mt-11">
-      <SessionLimitOverlay
-        :sessions="limitedSessions"
-        @revoke="handleSessionRevoke"
-        @revoke-all="handleSessionRevokeAll"
-        @cancel="handleSessionLimitCancel"
-      />
-    </section>
+      <!-- Session Limit Section -->
+      <section v-if="sessionsLimitReached" class="mt-11">
+        <SessionLimitOverlay
+          :sessions="limitedSessions"
+          @revoke="handleSessionRevoke"
+          @revoke-all="handleSessionRevokeAll"
+          @cancel="handleSessionLimitCancel"
+        />
+      </section>
 
-    <!-- MFA Verification Section -->
-    <section v-else-if="mfaRequired" class="mt-11">
-      <MfaVerification
-        :mfa-token="mfaToken"
-        @verified="handleMfaVerified"
-        @cancel="handleMfaCancel"
-      />
-    </section>
+      <!-- MFA Verification Section -->
+      <section v-else-if="mfaRequired" class="mt-11">
+        <MfaVerification
+          :mfa-token="mfaToken"
+          :verification-channel="verificationChannel"
+          @verified="handleMfaVerified"
+          @setup-required="handleMfaSetupRequired"
+          @cancel="handleMfaCancel"
+        />
+      </section>
 
-    <!-- Regular Login Section -->
-    <section
-      v-else
-      class="bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
-      :class="{
-        'mb-8 mt-15': !showGoogleOAuth,
-        'animate-wiggle': loginApi.hasErrored,
-      }"
-    >
-      <div v-if="!email">
-        <div class="flex flex-col gap-4">
-          <GoogleOAuthButton v-if="showGoogleOAuth" />
-          <div v-if="showSamlLogin" class="text-center">
-            <router-link
-              to="/app/login/sso"
-              class="inline-flex justify-center w-full px-4 py-3 items-center bg-n-background dark:bg-n-solid-3 rounded-md shadow-sm ring-1 ring-inset ring-n-container dark:ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2 dark:hover:bg-n-alpha-2"
-            >
-              <Icon
-                icon="i-lucide-lock-keyhole"
-                class="size-5 text-n-slate-11"
-              />
-              <span class="ml-2 text-base font-medium text-n-slate-12">
-                {{ $t('LOGIN.SAML.LABEL') }}
-              </span>
-            </router-link>
-          </div>
-          <SimpleDivider
-            v-if="showGoogleOAuth || showSamlLogin"
-            :label="$t('COMMON.OR')"
-            class="uppercase"
-          />
-        </div>
-        <form class="space-y-5" @submit.prevent="submitFormLogin">
-          <FormInput
-            v-model="credentials.email"
-            name="email_address"
-            type="text"
-            data-testid="email_input"
-            :tabindex="1"
-            required
-            :label="$t('LOGIN.EMAIL.LABEL')"
-            :placeholder="$t('LOGIN.EMAIL.PLACEHOLDER')"
-            :has-error="v$.credentials.email.$error"
-            @input="v$.credentials.email.$touch"
-          />
-          <FormInput
-            v-model="credentials.password"
-            type="password"
-            name="password"
-            data-testid="password_input"
-            required
-            :tabindex="2"
-            :label="$t('LOGIN.PASSWORD.LABEL')"
-            :placeholder="$t('LOGIN.PASSWORD.PLACEHOLDER')"
-            :has-error="v$.credentials.password.$error"
-            @input="v$.credentials.password.$touch"
-          >
-            <p v-if="!globalConfig.disableUserProfileUpdate">
-              <router-link
-                to="auth/reset/password"
-                class="text-sm text-link"
-                tabindex="4"
-              >
-                {{ $t('LOGIN.FORGOT_PASSWORD') }}
-              </router-link>
-            </p>
-          </FormInput>
-          <NextButton
-            lg
-            type="submit"
-            data-testid="submit_button"
-            class="w-full"
-            :tabindex="3"
-            :label="$t('LOGIN.SUBMIT')"
-            :disabled="loginApi.showLoading"
-            :is-loading="loginApi.showLoading"
-          />
-        </form>
-      </div>
-      <div v-else class="flex items-center justify-center">
-        <Spinner color-scheme="primary" size="" />
-      </div>
-    </section>
+      <!-- Enforced MFA Setup Section -->
+      <section v-else class="mt-11">
+        <MfaEnforcedSetup
+          :mfa-setup-token="mfaSetupToken"
+          :provisioning-url="mfaProvisioningUrl"
+          :secret="mfaSecret"
+          @verified="handleMfaSetupVerified"
+          @cancel="handleMfaSetupCancel"
+        />
+      </section>
+    </template>
   </main>
 </template>

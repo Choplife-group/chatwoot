@@ -89,6 +89,10 @@ class User < ApplicationRecord
   accepts_nested_attributes_for :account_users
 
   has_many :assigned_conversations, foreign_key: 'assignee_id', class_name: 'Conversation', dependent: :nullify, inverse_of: :assignee
+  has_many :saved_reports, dependent: :destroy_async
+  has_many :report_snapshots, dependent: :destroy_async
+  has_many :report_schedules, dependent: :destroy_async
+  has_many :insight_dashboards, dependent: :destroy_async
   alias conversations assigned_conversations
   has_many :csat_survey_responses, foreign_key: 'assigned_agent_id', dependent: :nullify, inverse_of: :assigned_agent
   has_many :reviewed_csat_survey_responses, foreign_key: 'review_notes_updated_by_id', class_name: 'CsatSurveyResponse',
@@ -136,7 +140,7 @@ class User < ApplicationRecord
   end
 
   def assigned_inboxes
-    administrator? ? Current.account.inboxes : inboxes.where(account_id: Current.account.id)
+    current_account_user&.sees_all_conversations? ? Current.account.inboxes : inboxes.where(account_id: Current.account.id)
   end
 
   def serializable_hash(options = nil)
@@ -193,6 +197,14 @@ class User < ApplicationRecord
 
   def mfa_feature_available?
     Chatwoot.mfa_enabled?
+  end
+
+  def mfa_enforced?
+    mfa_feature_available? && accounts.any?(&:enforce_mfa?)
+  end
+
+  def mfa_enforcement_pending?
+    !mfa_enabled? && mfa_enforced?
   end
 
   # Workaround for Devise 4.9.x race condition vulnerability (GHSA-57hq-95w6-v4fc).

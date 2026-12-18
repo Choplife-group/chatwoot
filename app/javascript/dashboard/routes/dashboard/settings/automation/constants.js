@@ -3,11 +3,23 @@ import {
   OPERATOR_TYPES_2,
   OPERATOR_TYPES_3,
   OPERATOR_TYPES_6,
+  CAPTAIN_OPERATOR_TYPES,
 } from './operators';
+
+// Free-text condition judged by Captain when the rule runs; offered on every event.
+export const CAPTAIN_CONDITION = {
+  key: 'captain_condition',
+  name: 'CAPTAIN',
+  inputType: 'long_text',
+  placeholder: 'CAPTAIN',
+  maxLength: 500,
+  filterOperators: CAPTAIN_OPERATOR_TYPES,
+};
 
 export const AUTOMATIONS = {
   message_created: {
     conditions: [
+      CAPTAIN_CONDITION,
       {
         key: 'message_type',
         name: 'MESSAGE_TYPE',
@@ -53,6 +65,12 @@ export const AUTOMATIONS = {
       {
         key: 'team_id',
         name: 'TEAM_NAME',
+        inputType: 'search_select',
+        filterOperators: OPERATOR_TYPES_3,
+      },
+      {
+        key: 'market_id',
+        name: 'MARKET',
         inputType: 'search_select',
         filterOperators: OPERATOR_TYPES_3,
       },
@@ -156,11 +174,18 @@ export const AUTOMATIONS = {
   },
   conversation_created: {
     conditions: [
+      CAPTAIN_CONDITION,
       {
         key: 'status',
         name: 'STATUS',
         inputType: 'multi_select',
         filterOperators: OPERATOR_TYPES_1,
+      },
+      {
+        key: 'market_id',
+        name: 'MARKET',
+        inputType: 'search_select',
+        filterOperators: OPERATOR_TYPES_3,
       },
       {
         key: 'browser_language',
@@ -290,6 +315,7 @@ export const AUTOMATIONS = {
   },
   conversation_updated: {
     conditions: [
+      CAPTAIN_CONDITION,
       {
         key: 'status',
         name: 'STATUS',
@@ -341,6 +367,12 @@ export const AUTOMATIONS = {
       {
         key: 'team_id',
         name: 'TEAM_NAME',
+        inputType: 'search_select',
+        filterOperators: OPERATOR_TYPES_3,
+      },
+      {
+        key: 'market_id',
+        name: 'MARKET',
         inputType: 'search_select',
         filterOperators: OPERATOR_TYPES_3,
       },
@@ -436,6 +468,7 @@ export const AUTOMATIONS = {
   },
   conversation_opened: {
     conditions: [
+      CAPTAIN_CONDITION,
       {
         key: 'browser_language',
         name: 'BROWSER_LANGUAGE',
@@ -487,6 +520,12 @@ export const AUTOMATIONS = {
       {
         key: 'team_id',
         name: 'TEAM_NAME',
+        inputType: 'search_select',
+        filterOperators: OPERATOR_TYPES_3,
+      },
+      {
+        key: 'market_id',
+        name: 'MARKET',
         inputType: 'search_select',
         filterOperators: OPERATOR_TYPES_3,
       },
@@ -572,6 +611,7 @@ export const AUTOMATIONS = {
   },
   conversation_resolved: {
     conditions: [
+      CAPTAIN_CONDITION,
       {
         key: 'browser_language',
         name: 'BROWSER_LANGUAGE',
@@ -623,6 +663,12 @@ export const AUTOMATIONS = {
       {
         key: 'team_id',
         name: 'TEAM_NAME',
+        inputType: 'search_select',
+        filterOperators: OPERATOR_TYPES_3,
+      },
+      {
+        key: 'market_id',
+        name: 'MARKET',
         inputType: 'search_select',
         filterOperators: OPERATOR_TYPES_3,
       },
@@ -686,7 +732,18 @@ export const AUTOMATIONS = {
   },
 };
 
+// A monitor match is a conversation event. Additional conditions filter the
+// conversation at delivery time; the monitor itself supplies the trigger.
+AUTOMATIONS.monitor_matched = {
+  conditions: structuredClone(AUTOMATIONS.conversation_updated.conditions),
+  actions: structuredClone(AUTOMATIONS.conversation_updated.actions),
+};
+
 export const AUTOMATION_RULE_EVENTS = [
+  {
+    key: 'monitor_matched',
+    value: 'MONITOR_MATCHED',
+  },
   {
     key: 'conversation_created',
     value: 'CONVERSATION_CREATED',

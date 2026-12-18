@@ -1,9 +1,11 @@
 import { ref, unref } from 'vue';
 import { useStore } from 'vuex';
-import { useAlert } from 'dashboard/composables';
+import { useAlert, useTrack } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
+import { resolvesConversation } from 'dashboard/composables/useMacroExecution';
+import { CONVERSATION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import wootConstants from 'dashboard/constants/globals';
 
 export function useBulkActions() {
@@ -161,29 +163,47 @@ export function useBulkActions() {
 
     let conversationIds = selectedConversations.value;
     let skippedCount = 0;
+    // A person can't resolve a conversation without a category (the API skips them too)
+    let uncategorisedCount = 0;
 
     // If resolving, check for required attributes
     if (status === wootConstants.STATUS_TYPE.RESOLVED) {
-      const { validIds, skippedIds } = selectedConversations.value.reduce(
-        (acc, id) => {
-          const conversation = store.getters.getConversationById(id);
-          const currentCustomAttributes = conversation?.custom_attributes || {};
-          const { hasMissing } = checkMissingAttributes(
-            currentCustomAttributes
-          );
+      const { validIds, skippedIds, uncategorisedIds } =
+        selectedConversations.value.reduce(
+          (acc, id) => {
+            const conversation = store.getters.getConversationById(id);
+            const currentCustomAttributes =
+              conversation?.custom_attributes || {};
+            const { hasMissing } = checkMissingAttributes(
+              currentCustomAttributes
+            );
 
-          if (!hasMissing) {
-            acc.validIds.push(id);
-          } else {
-            acc.skippedIds.push(id);
-          }
-          return acc;
-        },
-        { validIds: [], skippedIds: [] }
-      );
+            if (!conversation?.meta?.category) {
+              acc.uncategorisedIds.push(id);
+            } else if (!hasMissing) {
+              acc.validIds.push(id);
+            } else {
+              acc.skippedIds.push(id);
+            }
+            return acc;
+          },
+          { validIds: [], skippedIds: [], uncategorisedIds: [] }
+        );
 
       conversationIds = validIds;
       skippedCount = skippedIds.length;
+      uncategorisedCount = uncategorisedIds.length;
+
+      if (uncategorisedCount > 0 && validIds.length === 0) {
+        useAlert(
+          t(
+            'BULK_ACTION.RESOLVE.CATEGORY_SKIPPED',
+            { n: uncategorisedCount },
+            uncategorisedCount
+          )
+        );
+        return;
+      }
 
       if (skippedCount > 0 && validIds.length === 0) {
         // All conversations have missing attributes
@@ -197,7 +217,7 @@ export function useBulkActions() {
 
     try {
       if (conversationIds.length > 0) {
-        await store.dispatch('bulkActions/process', {
+        const result = await store.dispatch('bulkActions/process', {
           type: 'Conversation',
           ids: conversationIds,
           fields: {
@@ -205,17 +225,60 @@ export function useBulkActions() {
           },
           snoozed_until: snoozedUntil,
         });
+        uncategorisedCount += result?.skipped_ids?.length || 0;
       }
 
       store.dispatch('bulkActions/clearSelectedConversationIds');
 
-      if (skippedCount > 0) {
+      if (uncategorisedCount > 0) {
+        useAlert(
+          t(
+            'BULK_ACTION.RESOLVE.CATEGORY_SKIPPED',
+            { n: uncategorisedCount },
+            uncategorisedCount
+          )
+        );
+      } else if (skippedCount > 0) {
         useAlert(t('BULK_ACTION.RESOLVE.PARTIAL_SUCCESS'));
       } else {
         useAlert(t('BULK_ACTION.UPDATE.UPDATE_SUCCESFUL'));
       }
     } catch (err) {
       useAlert(t('BULK_ACTION.UPDATE.UPDATE_FAILED'));
+    }
+  }
+
+  async function onExecuteMacro(macro) {
+    const conversationIds = selectedConversations.value;
+    const count = conversationIds.length;
+    const hasMissingRequiredAttributes =
+      resolvesConversation(macro) &&
+      conversationIds.some(id => {
+        const conversation = store.getters.getConversationById(id);
+        return conversation
+          ? checkMissingAttributes(conversation.custom_attributes || {})
+              .hasMissing
+          : false;
+      });
+
+    try {
+      await store.dispatch('macros/execute', {
+        macroId: macro.id,
+        conversationIds,
+      });
+      useTrack(CONVERSATION_EVENTS.EXECUTED_A_MACRO);
+      store.dispatch('bulkActions/clearSelectedConversationIds');
+      useAlert(
+        hasMissingRequiredAttributes
+          ? t(
+              'BULK_ACTION.MACROS.QUEUED_WITH_MISSING_ATTRIBUTES',
+              { count },
+              count
+            )
+          : t('BULK_ACTION.MACROS.QUEUED', { count }, count)
+      );
+    } catch (err) {
+      useAlert(t('MACROS.ERROR'));
     }
   }
 
@@ -232,5 +295,6 @@ export function useBulkActions() {
     onRemoveLabels,
     onAssignTeamsForBulk,
     onUpdateConversations,
+    onExecuteMacro,
   };
 }

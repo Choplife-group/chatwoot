@@ -3,7 +3,9 @@ import ConversationApi from '../../../api/inbox/conversation';
 import MessageApi from '../../../api/inbox/message';
 import { MESSAGE_STATUS, MESSAGE_TYPE } from 'shared/constants/messages';
 import { createPendingMessage } from 'dashboard/helper/commons';
-import filterQueryGenerator from 'dashboard/helper/filterQueryGenerator';
+import filterQueryGenerator, {
+  withTimestampTimezone,
+} from 'dashboard/helper/filterQueryGenerator';
 import {
   buildConversationList,
   isOnMentionsView,
@@ -350,6 +352,33 @@ const actions = {
     commit(types.ASSIGN_TEAM, { team, conversationId });
   },
 
+  assignCategory: async ({ commit }, { conversationId, categoryId }) => {
+    const response = await ConversationApi.updateCategory({
+      conversationId,
+      categoryId,
+    });
+    commit(types.ASSIGN_CATEGORY, {
+      conversationId,
+      category: response.data.meta?.category || null,
+    });
+  },
+
+  assignMarket: async ({ commit }, { conversationId, market }) => {
+    const response = await ConversationApi.updateMarket({
+      conversationId,
+      marketId: market ? market.id : null,
+    });
+    commit(types.ASSIGN_MARKET, {
+      conversationId,
+      market: response.data.meta?.market || null,
+    });
+  },
+
+  setVip: async ({ commit }, { conversationId, vip }) => {
+    await ConversationApi.updateVip({ conversationId, vip });
+    commit(types.ASSIGN_VIP, { conversationId, vip });
+  },
+
   toggleStatus: async (
     { commit },
     { conversationId, status, snoozedUntil = null, customAttributes = null }
@@ -385,7 +414,8 @@ const actions = {
         snoozedUntil: updatedSnoozedUntil,
       });
     } catch (error) {
-      // Handle error
+      // Callers show the reason, e.g. a missing category when resolving
+      throw new Error(error?.response?.data?.error || error.message);
     }
   },
 
@@ -425,6 +455,16 @@ const actions = {
       });
       throw error;
     }
+  },
+
+  getContactInfoRequestAvailability: async (_, { conversationId, signal }) => {
+    const { data } = await ConversationApi.getContactInfoRequestAvailability(
+      conversationId,
+      {
+        signal,
+      }
+    );
+    return data;
   },
 
   requestContactInfo: async ({ commit }, conversationId) => {
@@ -497,6 +537,13 @@ const actions = {
     } catch (error) {
       throw new Error(error);
     }
+  },
+
+  removeConversationAccess({ commit, state }, conversationId) {
+    if (state.selectedChatId === conversationId) {
+      commit(types.CLEAR_CURRENT_CHAT_WINDOW);
+    }
+    commit(types.DELETE_CONVERSATION, conversationId);
   },
 
   addConversation({ commit, state, dispatch, rootState }, conversation) {
@@ -630,13 +677,14 @@ const actions = {
     { commit, dispatch },
     { filters, sortBy = null }
   ) => {
-    commit(types.SET_CONVERSATION_FILTERS, filters);
+    const appliedFilters = filters.map(withTimestampTimezone);
+    commit(types.SET_CONVERSATION_FILTERS, appliedFilters);
     commit(types.SET_CONVERSATION_FILTERS_SORT, sortBy);
     commit(types.EMPTY_ALL_CONVERSATION);
     dispatch('conversationPage/reset', {}, { root: true });
 
     return dispatch('fetchFilteredConversations', {
-      queryData: filterQueryGenerator(filters),
+      queryData: filterQueryGenerator(appliedFilters),
       page: 1,
     });
   },

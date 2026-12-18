@@ -1,32 +1,51 @@
-import { frontendURL } from '../../../../helper/URLHelper';
+import { INSTALLATION_TYPES } from 'dashboard/constants/installationTypes';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { frontendURL } from '../../../../helper/URLHelper';
 
 import ReportsWrapper from './components/ReportsWrapper.vue';
 import Index from './Index.vue';
 
 import AgentReportsIndex from './AgentReportsIndex.vue';
 import InboxReportsIndex from './InboxReportsIndex.vue';
-import TeamReportsIndex from './TeamReportsIndex.vue';
 import LabelReportsIndex from './LabelReportsIndex.vue';
+import TeamReportsIndex from './TeamReportsIndex.vue';
 
 import AgentReportsShow from './AgentReportsShow.vue';
 import InboxReportsShow from './InboxReportsShow.vue';
-import TeamReportsShow from './TeamReportsShow.vue';
 import LabelReportsShow from './LabelReportsShow.vue';
+import TeamReportsShow from './TeamReportsShow.vue';
 
 import AgentReports from './AgentReports.vue';
 import InboxReports from './InboxReports.vue';
 import LabelReports from './LabelReports.vue';
 import TeamReports from './TeamReports.vue';
 
-import CsatResponses from './CsatResponses.vue';
 import BotReports from './BotReports.vue';
+import CsatResponses from './CsatResponses.vue';
 import LiveReports from './LiveReports.vue';
+import MonitorShow from './monitors/MonitorShow.vue';
+import MonitorsIndex from './monitors/MonitorsIndex.vue';
 import SLAReports from './SLAReports.vue';
+import InsightsIndex from './insights/InsightsIndex.vue';
+import InsightsBuilder from './insights/InsightsBuilder.vue';
+import InsightsSnapshot from './insights/InsightsSnapshot.vue';
+import InsightsDashboard from './insights/InsightsDashboard.vue';
 
 const meta = {
   featureFlag: FEATURE_FLAGS.REPORTS,
   permissions: ['administrator', 'report_manage'],
+};
+
+// Every agent can use Insights; the API limits each person to the figures they may see
+const insightsMeta = {
+  featureFlag: FEATURE_FLAGS.INSIGHTS,
+  permissions: ['administrator', 'agent'],
+};
+
+const monitorsMeta = {
+  ...meta,
+  featureFlag: FEATURE_FLAGS.CONVERSATION_MONITORS,
+  installationTypes: [INSTALLATION_TYPES.ENTERPRISE, INSTALLATION_TYPES.CLOUD],
 };
 
 const oldReportRoutes = [
@@ -111,9 +130,21 @@ const revisedReportRoutes = [
 export default {
   routes: [
     {
+      path: frontendURL('accounts/:accountId/reports/monitors'),
+      name: 'monitor_reports_index',
+      meta: monitorsMeta,
+      component: MonitorsIndex,
+    },
+    {
       path: frontendURL('accounts/:accountId/reports'),
       component: ReportsWrapper,
       children: [
+        {
+          path: 'monitors/:monitorId',
+          name: 'monitor_reports_show',
+          meta: monitorsMeta,
+          component: MonitorShow,
+        },
         {
           path: '',
           redirect: to => {
@@ -134,6 +165,36 @@ export default {
         },
         ...oldReportRoutes,
         ...revisedReportRoutes,
+        {
+          path: 'insights',
+          name: 'insights_index',
+          meta: insightsMeta,
+          component: InsightsIndex,
+        },
+        {
+          path: 'insights/new',
+          name: 'insights_new',
+          meta: insightsMeta,
+          component: InsightsBuilder,
+        },
+        {
+          path: 'insights/reports/:reportId',
+          name: 'insights_report',
+          meta: insightsMeta,
+          component: InsightsBuilder,
+        },
+        {
+          path: 'insights/dashboards/:dashboardId',
+          name: 'insights_dashboard',
+          meta: insightsMeta,
+          component: InsightsDashboard,
+        },
+        {
+          path: 'insights/snapshots/:snapshotId',
+          name: 'insights_snapshot',
+          meta: insightsMeta,
+          component: InsightsSnapshot,
+        },
         {
           path: 'sla',
           name: 'sla_reports',

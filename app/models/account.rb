@@ -23,7 +23,7 @@
 #  index_accounts_on_status  (status)
 #
 
-class Account < ApplicationRecord
+class Account < ApplicationRecord # rubocop:disable Metrics/ClassLength
   # used for multi-flag bitset columns
   include FlagShihTzu
   include Reportable
@@ -58,7 +58,8 @@ class Account < ApplicationRecord
   store_accessor :settings, :captain_models, :captain_features
   store_accessor :settings, :reporting_timezone
   store_accessor :settings, :keep_pending_on_bot_failure
-  store_accessor :settings, :captain_auto_resolve_mode, :captain_false_promise_harness_enabled
+  store_accessor :settings, :captain_auto_resolve_mode
+  store_accessor :settings, :enforce_mfa
   include AccountCaptainAutoResolve
 
   has_many :account_users, dependent: :destroy_async
@@ -74,7 +75,9 @@ class Account < ApplicationRecord
   has_many :canned_responses, dependent: :destroy_async
   has_many :categories, dependent: :destroy_async, class_name: '::Category'
   has_many :contacts, dependent: :destroy_async
+  has_many :companies, dependent: :destroy_async
   has_many :conversations, dependent: :destroy_async
+  has_many :conversation_categories, dependent: :destroy_async
   has_many :csat_survey_responses, dependent: :destroy_async
   has_many :custom_attribute_definitions, dependent: :destroy_async
   has_many :custom_filters, dependent: :destroy_async
@@ -90,6 +93,13 @@ class Account < ApplicationRecord
   has_many :line_channels, dependent: :destroy_async, class_name: '::Channel::Line'
   has_many :mentions, dependent: :destroy_async
   has_many :messages, dependent: :destroy_async
+  has_many :markets, dependent: :destroy_async
+  has_many :sla_targets, dependent: :destroy_async
+  has_many :saved_reports, dependent: :destroy_async
+  has_many :report_snapshots, dependent: :destroy_async
+  has_many :report_schedules, dependent: :destroy_async
+  has_many :insight_dashboards, dependent: :destroy_async
+  has_many :support_roles, dependent: :destroy_async
   has_many :notes, dependent: :destroy_async
   has_many :notification_settings, dependent: :destroy_async
   has_many :notifications, dependent: :destroy_async
@@ -167,6 +177,10 @@ class Account < ApplicationRecord
     true
   end
 
+  def enforce_mfa?
+    Chatwoot.mfa_enabled? && enforce_mfa == true
+  end
+
   def locale_english_name
     # the locale can also be something like pt_BR, en_US, fr_FR, etc.
     # the format is `<locale_code>_<country_code>`
@@ -241,3 +255,5 @@ Account.prepend_mod_with('Account::PlanUsageAndLimits')
 Account.include_mod_with('AccountBillingIdentity')
 Account.include_mod_with('Concerns::Account')
 Account.include_mod_with('Audit::Account')
+
+Account.include(ChopwinAudited)

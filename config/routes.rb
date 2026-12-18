@@ -52,6 +52,20 @@ Rails.application.routes.draw do
         end
 
         scope module: :accounts do
+          if ChatwootApp.enterprise?
+            resources :monitors, only: [:index, :show, :create, :update, :destroy] do
+              collection do
+                post :preview
+                get 'preview/:token', action: :preview_status
+              end
+              member do
+                get :timeseries
+                get :conversations
+                post :retry_evaluations
+                post :resume
+              end
+            end
+          end
           namespace :actions do
             resource :contact_merge, only: [:create]
           end
@@ -73,6 +87,7 @@ Rails.application.routes.draw do
                 get :drilldown
               end
               resource :stats, only: [], controller: :assistant_stats do
+                get :drilldown
                 get :overview
                 get :overview_summary
                 get :resolution_flow
@@ -100,6 +115,10 @@ Rails.application.routes.draw do
             resources :custom_tools do
               post :test, on: :collection
             end
+            resource :tools_manifest, only: [] do
+              post :preview
+              post :install
+            end
             resources :documents, only: [:index, :show, :create, :destroy] do
               post :sync, on: :member
               get :drilldown, on: :member
@@ -124,7 +143,8 @@ Rails.application.routes.draw do
             end
           end
           resources :assignable_agents, only: [:index]
-          resource :audit_logs, only: [:show]
+          # Choplife fork: served by our ActivityLogsController (enterprise/ is stripped from the CE build)
+          resource :audit_logs, controller: 'activity_logs', only: [:show]
           resources :callbacks, only: [] do
             collection do
               post :register_facebook_page
@@ -141,9 +161,10 @@ Rails.application.routes.draw do
             post :execute, on: :member
           end
           resources :sla_policies, only: [:index, :create, :show, :update, :destroy]
-          resources :custom_roles, only: [:index, :create, :show, :update, :destroy]
-          resources :agent_capacity_policies, only: [:index, :create, :show, :update, :destroy] do
-            scope module: :agent_capacity_policies do
+          resources :custom_roles, controller: 'support_roles', only: [:index, :create, :show, :update, :destroy]
+          # Choplife fork: served by our CapacityPolicies controllers (enterprise/ is stripped from the CE build)
+          resources :agent_capacity_policies, controller: 'capacity_policies', only: [:index, :create, :show, :update, :destroy] do
+            scope module: :capacity_policies do
               resources :users, only: [:index, :create, :destroy]
               resources :inbox_limits, only: [:create, :update, :destroy]
             end
@@ -163,21 +184,27 @@ Rails.application.routes.draw do
               get :meta
               get :search
               get :unread_counts, to: 'conversations/unread_counts#index'
+              get :group_counts, to: 'conversations/group_counts#index'
               post :filter
             end
             scope module: :conversations do
+              resources :campaign_history, only: [:index] if ChatwootApp.enterprise?
               resources :messages, only: [:index, :create, :destroy, :update] do
                 member do
                   post :translate
                   post :retry
                 end
               end
-              resource :contact_info_request, only: [:create]
+              resource :contact_info_request, only: [:show, :create]
               resources :assignments, only: [:create]
               resources :labels, only: [:create, :index]
               resource :participants, only: [:show, :create, :update, :destroy]
               resource :direct_uploads, only: [:create]
               resource :draft_messages, only: [:show, :update, :destroy]
+              resource :suggestions, only: [] do
+                get :labels
+                get :priority
+              end
             end
             member do
               post :mute
@@ -185,6 +212,7 @@ Rails.application.routes.draw do
               post :transcript
               post :toggle_status
               post :toggle_priority
+              post :vip
               post :toggle_typing_status
               post :update_last_seen
               post :unread
@@ -341,6 +369,13 @@ Rails.application.routes.draw do
           end
           resource :notification_settings, only: [:show, :update]
 
+          resources :markets, only: [:index, :show, :create, :update, :destroy]
+          resources :sla_targets, only: [:index, :create, :update, :destroy]
+          resources :conversation_categories, only: [:index, :show, :create, :update, :destroy] do
+            collection do
+              patch :reorder
+            end
+          end
           resources :teams do
             resources :team_members, only: [:index, :create] do
               collection do
@@ -414,6 +449,7 @@ Rails.application.routes.draw do
             resource :shopify, controller: 'shopify', only: [:destroy] do
               collection do
                 post :auth
+                post :complete_install
                 get :orders
               end
             end
@@ -488,6 +524,7 @@ Rails.application.routes.draw do
             post :backup_codes
           end
           resources :sessions, only: [:index, :destroy]
+          resource :trusted_devices, only: [:destroy]
         end
       end
 
@@ -557,6 +594,25 @@ Rails.application.routes.draw do
               get :outgoing_messages_count
             end
           end
+          resources :insights, only: [] do
+            collection do
+              get :query
+              get :drilldown
+              get :export
+            end
+          end
+          resources :saved_reports, only: [:index, :show, :create, :update, :destroy]
+          resources :insight_dashboards, only: [:index, :show, :create, :update, :destroy]
+          resources :report_schedules, only: [:index, :create, :update, :destroy] do
+            member do
+              post :deliver
+            end
+          end
+          resources :report_snapshots, only: [:index, :show, :create, :destroy] do
+            member do
+              get :export
+            end
+          end
           resource :year_in_review, only: [:show]
           resources :live_reports, only: [] do
             collection do
@@ -575,6 +631,7 @@ Rails.application.routes.draw do
         namespace :v1 do
           resources :accounts do
             member do
+              post :reconnect_shopify, to: 'shopify#reconnect_shopify'
               get :billing_summary
               post :checkout
               post :subscription
@@ -741,6 +798,11 @@ Rails.application.routes.draw do
       resources :users, only: [:index, :new, :create, :show, :edit, :update, :destroy] do
         delete :avatar, on: :member, action: :destroy_avatar
         post :resend_confirmation, on: :member
+        post :impersonate, on: :member
+        post :impersonation_link, on: :member
+        post :check_email_suppression, on: :member
+        post :clear_email_suppression, on: :member
+        post :send_test_email, on: :member
       end
 
       resources :access_tokens, only: [:index, :show]
@@ -776,5 +838,5 @@ Rails.application.routes.draw do
 
   # ----------------------------------------------------------------------
   # Routes for testing
-  resources :widget_tests, only: [:index] unless Rails.env.production?
+  resources :widget_tests, only: [:index]
 end

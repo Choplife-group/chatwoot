@@ -1,9 +1,11 @@
 class Api::V1::Accounts::BulkActionsController < Api::V1::Accounts::BaseController
+  before_action :validate_assignment_targets, only: :create, if: -> { normalized_type == 'Conversation' }
+
   def create
     case normalized_type
     when 'Conversation'
       enqueue_conversation_job
-      head :ok
+      render json: { skipped_ids: uncategorised_ids_to_resolve }
     when 'Contact'
       check_authorization_for_contact_action
       enqueue_contact_job
@@ -19,12 +21,33 @@ class Api::V1::Accounts::BulkActionsController < Api::V1::Accounts::BaseControll
     params[:type].to_s.camelize
   end
 
+  def validate_assignment_targets
+    fields = conversation_params[:fields] || {}
+
+    assignee_id = fields[:assignee_id]
+    return render_could_not_create_error('Invalid assignee_id') if !assignee_id.nil? && !@current_account.users.exists?(id: assignee_id)
+
+    team_id = fields[:team_id]
+    # The dashboard sends 0 to remove the team assignment; accept '0' from form-encoded requests too.
+    return if [nil, 0, '0'].include?(team_id) || @current_account.teams.exists?(id: team_id)
+
+    render_could_not_create_error('Invalid team_id')
+  end
+
   def enqueue_conversation_job
     ::BulkActionsJob.perform_later(
       account: @current_account,
       user: current_user,
       params: conversation_params
     )
+  end
+
+  # Conversations the job won't resolve because they have no category yet, so the dashboard can say so
+  def uncategorised_ids_to_resolve
+    return [] unless conversation_params.dig(:fields, :status) == 'resolved' && Conversations::ResolveGuard.applies_to?(current_user)
+
+    scope = @current_account.conversations.where(display_id: conversation_params[:ids], category_id: nil)
+    Conversations::PermissionFilterService.new(scope, current_user, @current_account).perform.pluck(:display_id)
   end
 
   def enqueue_contact_job

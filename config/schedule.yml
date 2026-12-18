@@ -2,8 +2,13 @@
 # use https://crontab.guru/ to validate
 # validations for this file exist in /spec/configs/schedule_spec.rb
 
-# executed daily at 0000 UTC
-# schedules daily deferred jobs at stable times for each installation
+# Recover committed monitor work after interrupted jobs or enqueue failures.
+dispatch_conversation_monitors_job:
+  cron: '* * * * *'
+  class: 'Internal::DispatchConversationMonitorsJob'
+  queue: scheduled_jobs
+
+# executed daily at 0000 UTC; schedules deferred jobs at stable times for each installation
 internal_check_new_versions_job:
   cron: '0 0 * * *'
   class: 'Internal::TriggerDailyScheduledItemsJob'
@@ -74,3 +79,9 @@ remove_orphan_conversations_job:
   cron: '0 */12 * * *'
   class: 'Internal::RemoveOrphanConversationsJob'
   queue: housekeeping
+
+# executed every 15 minutes: emails Insights reports whose schedule is due
+insights_trigger_report_schedules_job:
+  cron: '*/15 * * * *'
+  class: 'Insights::TriggerReportSchedulesJob'
+  queue: scheduled_jobs

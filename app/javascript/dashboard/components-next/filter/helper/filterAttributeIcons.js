@@ -21,6 +21,9 @@ const ATTRIBUTE_ICONS = {
   assignee_id: 'i-lucide-user-round',
   inbox_id: 'i-lucide-inbox',
   team_id: 'i-lucide-users-round',
+  market_id: 'i-lucide-globe-2',
+  vip: 'i-lucide-star',
+  category_id: 'i-lucide-list-tree',
   contact_id: 'i-lucide-contact',
   display_id: 'i-lucide-hash',
   campaign_id: 'i-lucide-megaphone',
@@ -32,6 +35,7 @@ const ATTRIBUTE_ICONS = {
   content: 'i-lucide-message-square-text',
   mail_subject: 'i-lucide-mail-open',
   conversation_language: 'i-lucide-languages',
+  captain_condition: 'i-ph-sparkle-fill',
   // Shared
   labels: 'i-lucide-tags',
   created_at: 'i-lucide-calendar',

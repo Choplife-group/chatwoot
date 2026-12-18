@@ -54,6 +54,7 @@ gem 'csv-safe'
 
 ##-- for active storage --##
 gem 'aws-sdk-s3', require: false
+gem 'aws-sdk-sesv2', require: false
 gem 'azure-blob', require: false
 gem 'google-cloud-storage', '>= 1.48.0', require: false
 gem 'image_processing'
@@ -120,6 +121,11 @@ gem 'grpc'
 # 'google-cloud-translate' gem depends on faraday 2.0 version
 # this dependency breaks the slack-ruby-client gem
 gem 'google-cloud-translate-v3', '>= 0.7.0'
+
+##-- Insights report exports --##
+gem 'caxlsx', '~> 4.1'
+gem 'prawn', '~> 2.5'
+gem 'prawn-table', '~> 0.2.2'
 
 ##-- apm and error monitoring ---#
 # loaded only when environment variables are set.
