@@ -63,6 +63,11 @@
     - $ref: '#/components/parameters/platform_user_id'
   get:
     $ref: './platform/users/login.yml'
+/platform/api/v1/users/{id}/token:
+  parameters:
+    - $ref: '#/components/parameters/platform_user_id'
+  post:
+    $ref: './platform/users/token.yml'
 
 # ---------------- end of platform path -----------#
 
@@ -318,6 +323,8 @@
   parameters:
     - $ref: '#/components/parameters/account_id'
     - $ref: '#/components/parameters/portal_id'
+  get:
+    $ref: ./application/portal/show.yml
   patch:
     $ref: ./application/portal/update.yml
 
@@ -342,6 +349,11 @@
   $ref: ./application/conversation/meta.yml
 /api/v1/accounts/{account_id}/conversations:
   $ref: ./application/conversation/index.yml
+/api/v1/accounts/{account_id}/conversations/group_counts:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+  get:
+    $ref: ./application/conversation/group_counts.yml
 /api/v1/accounts/{account_id}/conversations/filter:
   parameters:
     - $ref: '#/components/parameters/account_id'
@@ -367,12 +379,24 @@
     - $ref: '#/components/parameters/conversation_id'
   post:
     $ref: ./application/conversation/toggle_priority.yml
+/api/v1/accounts/{account_id}/conversations/{conversation_id}/vip:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+    - $ref: '#/components/parameters/conversation_id'
+  post:
+    $ref: ./application/conversation/vip.yml
 /api/v1/accounts/{account_id}/conversations/{conversation_id}/toggle_typing_status:
   parameters:
     - $ref: '#/components/parameters/account_id'
     - $ref: '#/components/parameters/conversation_id'
   post:
     $ref: ./application/conversation/toggle_typing_status.yml
+/api/v1/accounts/{account_id}/conversations/{conversation_id}/update_last_seen:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+    - $ref: '#/components/parameters/conversation_id'
+  post:
+    $ref: ./application/conversation/update_last_seen.yml
 
 /api/v1/accounts/{account_id}/conversations/{conversation_id}/custom_attributes:
   parameters:
@@ -511,6 +535,49 @@
 /api/v1/profile:
   $ref: ./profile/index.yml
 
+# Markets
+/api/v1/accounts/{account_id}/markets:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+  get:
+    $ref: ./application/markets/index.yml
+  post:
+    $ref: ./application/markets/create.yml
+/api/v1/accounts/{account_id}/markets/{market_id}:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+    - $ref: '#/components/parameters/market_id'
+  get:
+    $ref: ./application/markets/show.yml
+  patch:
+    $ref: ./application/markets/update.yml
+  delete:
+    $ref: ./application/markets/delete.yml
+
+# Conversation categories
+/api/v1/accounts/{account_id}/conversation_categories:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+  get:
+    $ref: ./application/conversation_categories/index.yml
+  post:
+    $ref: ./application/conversation_categories/create.yml
+/api/v1/accounts/{account_id}/conversation_categories/reorder:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+  patch:
+    $ref: ./application/conversation_categories/reorder.yml
+/api/v1/accounts/{account_id}/conversation_categories/{conversation_category_id}:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+    - $ref: '#/components/parameters/conversation_category_id'
+  get:
+    $ref: ./application/conversation_categories/show.yml
+  patch:
+    $ref: ./application/conversation_categories/update.yml
+  delete:
+    $ref: ./application/conversation_categories/delete.yml
+
 # Teams
 /api/v1/accounts/{account_id}/teams:
   parameters:
@@ -541,6 +608,29 @@
     $ref: ./application/team_members/update.yml
   delete:
     $ref: ./application/team_members/delete.yml
+
+### Custom Roles goes here
+
+/api/v1/accounts/{account_id}/custom_roles:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+  get:
+    $ref: ./application/custom_roles/index.yml
+  post:
+    $ref: ./application/custom_roles/create.yml
+/api/v1/accounts/{account_id}/custom_roles/{id}:
+  parameters:
+    - $ref: '#/components/parameters/account_id'
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: The ID of the custom role
+  patch:
+    $ref: ./application/custom_roles/update.yml
+  delete:
+    $ref: ./application/custom_roles/delete.yml
 
 ### Custom Filters goes here
 

@@ -1,6 +1,6 @@
 <script>
 import { mapGetters } from 'vuex';
-import { useAdmin } from 'dashboard/composables/useAdmin';
+import { usePolicy } from 'dashboard/composables/usePolicy';
 import { useAlert } from 'dashboard/composables';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import {
@@ -70,6 +70,18 @@ export default {
       type: Array,
       default: () => [],
     },
+    canAssign: {
+      type: Boolean,
+      default: true,
+    },
+    canChangeVip: {
+      type: Boolean,
+      default: false,
+    },
+    isVip: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: [
     'updateConversation',
@@ -81,12 +93,13 @@ export default {
     'assignLabel',
     'removeLabel',
     'deleteConversation',
+    'toggleVip',
     'close',
   ],
   setup() {
-    const { isAdmin } = useAdmin();
+    const { checkPermissions } = usePolicy();
     return {
-      isAdmin,
+      canDelete: checkPermissions(['administrator', 'conversation_delete']),
     };
   },
   data() {
@@ -204,6 +217,16 @@ export default {
         agentsByUpdatedPresence
       );
       return filteredAgents;
+    },
+    vipOption() {
+      return {
+        label: this.$t(
+          this.isVip
+            ? 'CONVERSATION.CARD_CONTEXT_MENU.REMOVE_VIP'
+            : 'CONVERSATION.CARD_CONTEXT_MENU.MARK_AS_VIP'
+        ),
+        icon: 'star-emphasis',
+      };
     },
     assignableAgents() {
       return [
@@ -333,6 +356,12 @@ export default {
     <template
       v-if="isAllowed([MENU.PRIORITY, MENU.LABEL, MENU.AGENT, MENU.TEAM])"
     >
+      <MenuItem
+        v-if="canChangeVip"
+        :option="vipOption"
+        variant="icon"
+        @click.stop="$emit('toggleVip')"
+      />
       <MenuItemWithSubmenu
         v-if="isAllowed([MENU.PRIORITY])"
         :option="priorityConfig"
@@ -394,7 +423,7 @@ export default {
         </div>
       </MenuItemWithSubmenu>
       <MenuItemWithSubmenu
-        v-if="isAllowed([MENU.AGENT])"
+        v-if="canAssign && isAllowed([MENU.AGENT])"
         :option="agentMenuConfig"
         :sub-menu-available="!!assignableAgents.length"
       >
@@ -410,7 +439,7 @@ export default {
         </template>
       </MenuItemWithSubmenu>
       <MenuItemWithSubmenu
-        v-if="isAllowed([MENU.TEAM])"
+        v-if="canAssign && isAllowed([MENU.TEAM])"
         :option="teamMenuConfig"
         :sub-menu-available="!!teams.length"
       >
@@ -437,7 +466,7 @@ export default {
         @click.stop="copyConversationLink"
       />
     </template>
-    <template v-if="isAdmin && isAllowed([MENU.DELETE])">
+    <template v-if="canDelete && isAllowed([MENU.DELETE])">
       <hr class="m-1 rounded border-b border-n-weak dark:border-n-weak" />
       <MenuItem
         :option="deleteOption"

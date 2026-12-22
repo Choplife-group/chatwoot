@@ -24,6 +24,8 @@ json.meta do
       json.partial! 'api/v1/models/team', formats: [:json], resource: conversation.team
     end
   end
+  json.market conversation.market&.push_event_data
+  json.category conversation.category&.slice(:id, :name, :ancestor_ids)
   json.hmac_verified conversation.contact_inbox&.hmac_verified
 end
 
@@ -48,12 +50,6 @@ json.additional_attributes conversation.additional_attributes
 json.agent_last_seen_at conversation.agent_last_seen_at.to_i
 json.assignee_last_seen_at conversation.assignee_last_seen_at.to_i
 json.can_reply conversation.can_reply?
-# Temporarily disable this action to avoid message-history lookups during conversation rendering.
-json.contact_info_request do
-  json.available false
-  json.reason nil
-  json.delivery_mode nil
-end
 json.contact_last_seen_at conversation.contact_last_seen_at.to_i
 json.custom_attributes conversation.custom_attributes
 json.inbox_id conversation.inbox_id
@@ -69,6 +65,7 @@ json.unread_count conversation.unread_incoming_messages.count
 json.last_non_activity_message conversation.messages.where(account_id: conversation.account_id).non_activity_messages.first.try(:push_event_data)
 json.last_activity_at conversation.last_activity_at.to_i
 json.priority conversation.priority
+json.vip conversation.vip
 json.waiting_since conversation.waiting_since.to_i.to_i
 sla_applicable = conversation.account.feature_enabled?('sla') && (!conversation.respond_to?(:sla_applicable?) || conversation.sla_applicable?)
 json.sla_policy_id sla_applicable ? conversation.sla_policy_id : nil

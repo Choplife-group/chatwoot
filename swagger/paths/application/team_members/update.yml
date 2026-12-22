@@ -4,6 +4,7 @@ operationId: update-agents-in-team
 summary: Update Agents in Team
 description: All agents except the one passed in params will be removed
 security:
+  - userBearerAuth: []
   - userApiKey: []
 requestBody:
   required: true
@@ -19,6 +20,12 @@ requestBody:
             items:
               type: integer
             description: IDs of users to be added to the team
+            example: [1]
+          lead_ids:
+            type: array
+            items:
+              type: integer
+            description: IDs of the team leads. Must be a subset of user_ids. Leave it out to keep the current leads
             example: [1]
 responses:
   '200':

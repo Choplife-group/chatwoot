@@ -1,11 +1,14 @@
+# rubocop:disable Metrics/ClassLength -- one line over after adding the resolve guard; toggle_status still has an upstream FIXME to move into a service
 class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseController
   include Events::Types
   include DateRangeHelper
   include HmacConcern
   include ConversationCustomAttributesConcern
+  include ConversationAssignmentTargetsConcern
+  include ConversationResolveGuardConcern
 
   before_action :conversation, except: [:index, :meta, :search, :create, :filter]
-  before_action :inbox, :contact, :contact_inbox, only: [:create]
+  before_action :validate_assignment_targets, :assign_new_conversation_to_restricted_user, :inbox, :contact, :contact_inbox, only: [:create]
 
   ATTACHMENT_RESULTS_PER_PAGE = 100
 
@@ -40,6 +43,8 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
   def create
     ActiveRecord::Base.transaction do
       @conversation = ConversationBuilder.new(params: params, contact_inbox: @contact_inbox).perform
+      # An inbox locked to a single conversation returns the existing one, which may be someone else's
+      authorize @conversation, :show?
       Messages::MessageBuilder.new(Current.user, @conversation, params[:message]).perform if params[:message].present?
     end
   end
@@ -103,6 +108,14 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     head :ok
   end
 
+  def vip
+    authorize @conversation, :update_vip?
+    return render_could_not_create_error('vip must be true or false') unless [true, false].include?(params[:vip])
+
+    @conversation.update!(vip: params[:vip])
+    head :ok
+  end
+
   def toggle_typing_status
     typing_status_manager = ::Conversations::TypingStatusManager.new(@conversation, Current.user, params)
     typing_status_manager.toggle_typing_status
@@ -142,7 +155,7 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     # TODO: Move the other conversation attributes to this method and remove specific endpoints for each attribute
     raise ActionController::ParameterMissing, :priority unless params[:priority].nil? || Conversation.priorities.key?(params[:priority])
 
-    params.permit(:priority)
+    with_category_id(with_market_id(params.permit(:priority)))
   end
 
   def attachment_params
@@ -237,3 +250,4 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
 end
 
 Api::V1::Accounts::ConversationsController.prepend_mod_with('Api::V1::Accounts::ConversationsController')
+# rubocop:enable Metrics/ClassLength

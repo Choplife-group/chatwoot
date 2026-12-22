@@ -90,7 +90,7 @@
   enabled: true
 - name: campaigns
   display_name: Campaigns
-  enabled: true
+  enabled: false
   help_url: https://chwt.app/hc/campaigns
 - name: reports
   display_name: Reports
@@ -110,8 +110,7 @@
   enabled: false
 - name: audit_logs
   display_name: Audit Logs
-  enabled: false
-  premium: true
+  enabled: true
 - name: custom_tools
   display_name: Custom Tools
   enabled: false
@@ -156,6 +155,7 @@
   enabled: false
   premium: true
   chatwoot_internal: true
+  deprecated: true
 - name: contact_chatwoot_support_team
   display_name: Contact Chatwoot Support Team
   enabled: true
@@ -185,6 +185,7 @@
   display_name: Captain V2
   enabled: false
   premium: true
+  deprecated: true
 - name: whatsapp_embedded_signup
   display_name: WhatsApp Embedded Signup
   enabled: false
@@ -192,6 +193,7 @@
 - name: whatsapp_campaign
   display_name: WhatsApp Campaign
   enabled: false
+  deprecated: true
 - name: crm_v2
   display_name: CRM V2
   enabled: false
@@ -229,7 +231,6 @@
 - name: companies
   display_name: Companies
   enabled: false
-  premium: true
 - name: channel_tiktok
   display_name: TikTok Channel
   enabled: true
@@ -246,8 +247,7 @@
   premium: true
 - name: advanced_assignment
   display_name: Advanced Assignment
-  enabled: false
-  premium: true
+  enabled: true
 - name: whatsapp_manual_transfer
   display_name: WhatsApp Manual Transfer
   enabled: false
@@ -276,6 +276,31 @@
 - name: audit_log_ip_address
   display_name: Audit Log IP Address
   help_url: https://chwt.app/hc/audit-logs
+  enabled: true
+  column: feature_flags_ext_1
+- name: captain_classifier
+  display_name: Captain Classifier
+  enabled: false
+  column: feature_flags_ext_1
+- name: conversation_monitors
+  display_name: Conversation Monitors
   enabled: false
   premium: true
+  column: feature_flags_ext_1
+- name: campaign_analytics
+  display_name: Campaign Analytics
+  enabled: false
+  premium: true
+  column: feature_flags_ext_1
+- name: restricted_inbox_access
+  display_name: Restricted Inbox Access
+  enabled: false
+  column: feature_flags_ext_1
+- name: support_roles
+  display_name: Support Roles
+  enabled: false
+  column: feature_flags_ext_1
+- name: insights
+  display_name: Insights
+  enabled: false
   column: feature_flags_ext_1

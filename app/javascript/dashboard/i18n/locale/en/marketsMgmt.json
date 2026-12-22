@@ -1,0 +1,62 @@
+{
+  "MARKETS_SETTINGS": {
+    "HEADER": "Countries",
+    "DESCRIPTION": "The countries you support. Set each country website’s inbox to its country so new conversations get their country automatically. Archived countries stay on old conversations but can’t be chosen any more.",
+    "LOADING": "Fetching countries",
+    "COUNT": "{n} country | {n} countries",
+    "SEARCH_PLACEHOLDER": "Search countries...",
+    "NO_RESULTS": "No countries found matching your search",
+    "API_ERROR": "Something went wrong. Please try again.",
+    "LIST": {
+      "404": "There are no countries on this account yet.",
+      "NO_INBOXES": "No inbox mapped",
+      "ACTIVE": "Active",
+      "ARCHIVED": "Archived",
+      "TABLE_HEADER": {
+        "NAME": "Name",
+        "CODE": "Code",
+        "INBOXES": "Inboxes",
+        "STATUS": "Status",
+        "ACTIONS": "Actions"
+      }
+    },
+    "ADD": {
+      "BUTTON": "Add country",
+      "TITLE": "Add country",
+      "DESCRIPTION": "Use the ISO country code, e.g. UG for Uganda.",
+      "SUBMIT": "Create",
+      "SUCCESS": "Country created"
+    },
+    "EDIT": {
+      "BUTTON": "Edit",
+      "TITLE": "Edit country",
+      "SUBMIT": "Save",
+      "SUCCESS": "Country updated"
+    },
+    "ARCHIVE": {
+      "BUTTON": "Archive",
+      "SUCCESS": "Country archived"
+    },
+    "RESTORE": {
+      "BUTTON": "Restore",
+      "SUCCESS": "Country restored"
+    },
+    "FORM": {
+      "NAME": {
+        "LABEL": "Name",
+        "PLACEHOLDER": "e.g. Uganda",
+        "ERROR": "Name is required"
+      },
+      "CODE": {
+        "LABEL": "Country code",
+        "PLACEHOLDER": "e.g. UG",
+        "HELP": "Two-letter ISO country code",
+        "ERROR": "Enter a two-letter country code"
+      },
+      "POSITION": {
+        "LABEL": "Sort order",
+        "HELP": "Lower numbers are listed first"
+      }
+    }
+  }
+}

@@ -30,6 +30,17 @@ RSpec.describe 'Profile API', type: :request do
         expect(json_response['message_signature']).to be_nil
       end
 
+      it 'returns the teams the user leads in each account' do
+        team = create(:team, account: account)
+        other_team = create(:team, account: account)
+        create(:team_member, team: team, user: agent, lead: true)
+        create(:team_member, team: other_team, user: agent)
+
+        get '/api/v1/profile', headers: agent.create_new_auth_token, as: :json
+
+        expect(response.parsed_body['accounts'].find { |item| item['id'] == account.id }['led_team_ids']).to eq([team.id])
+      end
+
       it 'returns an empty access token when all accounts have API and webhook access disabled' do
         account.disable_features!('api_and_webhooks')
         allow(account).to receive(:api_and_webhooks_enabled?).and_return(false)
@@ -71,6 +82,43 @@ RSpec.describe 'Profile API', type: :request do
             as: :json
 
         expect(response.parsed_body['access_token']).to eq(agent.access_token.token)
+      end
+    end
+
+    context 'when the account enforces MFA' do
+      let(:agent) { create(:user, account: account, role: :agent) }
+
+      before do
+        skip('Skipping since MFA is not configured in this environment') unless Chatwoot.encryption_configured?
+        account.update!(enforce_mfa: true)
+      end
+
+      it 'blocks api_access_token requests from non-enrolled users' do
+        get '/api/v1/profile',
+            headers: { api_access_token: agent.access_token.token },
+            as: :json
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.parsed_body['error_code']).to eq('mfa_enrollment_required')
+      end
+
+      it 'allows enrolled users over api_access_token' do
+        agent.enable_two_factor!
+        agent.update!(otp_required_for_login: true)
+
+        get '/api/v1/profile',
+            headers: { api_access_token: agent.access_token.token },
+            as: :json
+
+        expect(response).to have_http_status(:success)
+      end
+
+      it 'does not gate session-authenticated requests' do
+        get '/api/v1/profile',
+            headers: agent.create_new_auth_token,
+            as: :json
+
+        expect(response).to have_http_status(:success)
       end
     end
   end
@@ -397,5 +445,18 @@ RSpec.describe 'Profile API', type: :request do
         expect(response.parsed_body['access_token']).to eq('')
       end
     end
+  end
+
+  it 'returns the custom role and its permissions' do
+    account.enable_features!('support_roles')
+    role = create(:support_role, account: account, name: 'Head of Support', permissions: ['report_manage'])
+    user = create(:user, account: account, role: :agent)
+    user.account_users.first.update!(custom_role_id: role.id)
+
+    get '/api/v1/profile', headers: user.create_new_auth_token, as: :json
+
+    current = response.parsed_body['accounts'].first
+    expect(current).to include('custom_role_id' => role.id, 'permissions' => %w[agent report_manage])
+    expect(current['custom_role']).to include('name' => 'Head of Support')
   end
 end
