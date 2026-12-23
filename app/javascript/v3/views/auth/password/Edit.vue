@@ -2,6 +2,7 @@
 import { useVuelidate } from '@vuelidate/core';
 import { required, minLength } from '@vuelidate/validators';
 import { useAlert } from 'dashboard/composables';
+import AuthCard from '../../../components/AuthCard/AuthCard.vue';
 import FormInput from '../../../components/Form/Input.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import { DEFAULT_REDIRECT_URL } from 'dashboard/constants/globals';
@@ -9,6 +10,7 @@ import { setNewPassword } from '../../../api/auth';
 
 export default {
   components: {
+    AuthCard,
     FormInput,
     NextButton,
   },
@@ -86,25 +88,14 @@ export default {
 </script>
 
 <template>
-  <div
-    class="flex flex-col justify-center w-full min-h-screen py-12 bg-n-brand/5 dark:bg-n-background sm:px-6 lg:px-8"
-  >
-    <form
-      class="bg-white shadow sm:mx-auto sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
-      @submit.prevent="submitForm"
-    >
-      <h1
-        class="mb-1 text-2xl font-medium tracking-tight text-left text-n-slate-12"
-      >
-        {{ $t('SET_NEW_PASSWORD.TITLE') }}
-      </h1>
-
-      <div class="space-y-5">
+  <AuthCard :title="$t('SET_NEW_PASSWORD.TITLE')">
+    <form class="flex flex-col gap-8" @submit.prevent="submitForm">
+      <div class="flex flex-col gap-5">
         <FormInput
           v-model="credentials.password"
-          class="mt-3"
           name="password"
           type="password"
+          :label="$t('SET_NEW_PASSWORD.PASSWORD.LABEL')"
           :has-error="v$.credentials.password.$error"
           :error-message="$t('SET_NEW_PASSWORD.PASSWORD.ERROR')"
           :placeholder="$t('SET_NEW_PASSWORD.PASSWORD.PLACEHOLDER')"
@@ -112,28 +103,28 @@ export default {
         />
         <FormInput
           v-model="credentials.confirmPassword"
-          class="mt-3"
           name="confirm_password"
           type="password"
+          :label="$t('SET_NEW_PASSWORD.CONFIRM_PASSWORD.LABEL')"
           :has-error="v$.credentials.confirmPassword.$error"
           :error-message="$t('SET_NEW_PASSWORD.CONFIRM_PASSWORD.ERROR')"
           :placeholder="$t('SET_NEW_PASSWORD.CONFIRM_PASSWORD.PLACEHOLDER')"
           @blur="v$.credentials.confirmPassword.$touch"
         />
-        <NextButton
-          lg
-          type="submit"
-          data-testid="submit_button"
-          class="w-full"
-          :label="$t('SET_NEW_PASSWORD.SUBMIT')"
-          :disabled="
-            v$.credentials.password.$invalid ||
-            v$.credentials.confirmPassword.$invalid ||
-            newPasswordAPI.showLoading
-          "
-          :is-loading="newPasswordAPI.showLoading"
-        />
       </div>
+      <NextButton
+        lg
+        type="submit"
+        data-testid="submit_button"
+        class="w-full"
+        :label="$t('SET_NEW_PASSWORD.SUBMIT')"
+        :disabled="
+          v$.credentials.password.$invalid ||
+          v$.credentials.confirmPassword.$invalid ||
+          newPasswordAPI.showLoading
+        "
+        :is-loading="newPasswordAPI.showLoading"
+      />
     </form>
-  </div>
+  </AuthCard>
 </template>
