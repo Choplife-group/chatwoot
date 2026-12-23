@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import VueHcaptcha from '@hcaptcha/vue3-hcaptcha';
+import AuthCard from '../../../components/AuthCard/AuthCard.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import { resendConfirmation } from '../../../api/auth';
 
@@ -69,42 +70,31 @@ const onCaptchaError = () => {
 </script>
 
 <template>
-  <main
-    class="flex flex-col w-full min-h-screen py-20 bg-n-brand/5 dark:bg-n-background sm:px-6 lg:px-8"
+  <AuthCard
+    :title="$t('REGISTER.VERIFY_EMAIL.TITLE')"
+    :subtitle="$t('REGISTER.VERIFY_EMAIL.DESCRIPTION', { email })"
   >
-    <section
-      class="bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
-    >
-      <div class="mb-6">
-        <h2 class="text-2xl font-semibold text-n-slate-12">
-          {{ $t('REGISTER.VERIFY_EMAIL.TITLE') }}
-        </h2>
-        <p class="mt-2 text-sm text-n-slate-11">
-          {{ $t('REGISTER.VERIFY_EMAIL.DESCRIPTION', { email }) }}
-        </p>
-      </div>
-      <div class="space-y-4">
-        <VueHcaptcha
-          v-if="globalConfig.hCaptchaSiteKey"
-          ref="hCaptcha"
-          size="invisible"
-          :sitekey="globalConfig.hCaptchaSiteKey"
-          @verify="onCaptchaVerified"
-          @error="onCaptchaError"
-          @expired="onCaptchaError"
-          @challenge-expired="onCaptchaError"
-          @closed="onCaptchaError"
-        />
-        <NextButton
-          lg
-          type="button"
-          data-testid="resend_email_button"
-          class="w-full"
-          :label="$t('REGISTER.VERIFY_EMAIL.RESEND')"
-          :is-loading="isResendingEmail"
-          @click="handleResendEmail"
-        />
-      </div>
-    </section>
-  </main>
+    <div class="space-y-4">
+      <VueHcaptcha
+        v-if="globalConfig.hCaptchaSiteKey"
+        ref="hCaptcha"
+        size="invisible"
+        :sitekey="globalConfig.hCaptchaSiteKey"
+        @verify="onCaptchaVerified"
+        @error="onCaptchaError"
+        @expired="onCaptchaError"
+        @challenge-expired="onCaptchaError"
+        @closed="onCaptchaError"
+      />
+      <NextButton
+        lg
+        type="button"
+        data-testid="resend_email_button"
+        class="w-full"
+        :label="$t('REGISTER.VERIFY_EMAIL.RESEND')"
+        :is-loading="isResendingEmail"
+        @click="handleResendEmail"
+      />
+    </div>
+  </AuthCard>
 </template>
