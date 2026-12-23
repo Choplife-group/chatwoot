@@ -12,6 +12,7 @@ import AnalyticsHelper from 'dashboard/helper/AnalyticsHelper';
 import { SESSION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 
 // components
+import AuthCard from '../../components/AuthCard/AuthCard.vue';
 import SimpleDivider from '../../components/Divider/SimpleDivider.vue';
 import FormInput from '../../components/Form/Input.vue';
 import GoogleOAuthButton from '../../components/GoogleOauth/Button.vue';
@@ -32,10 +33,10 @@ const ERROR_MESSAGES = {
 const IMPERSONATION_URL_SEARCH_KEY = 'impersonation';
 const USER_NOT_CONFIRMED_ERROR_CODE = 'user_not_confirmed';
 const AUTH_ERROR_TOAST_DURATION = 6000;
-const CHOPWIN_LOCKUP_LOGO = '/brand-assets/chopwin_lockup.svg';
 
 export default {
   components: {
+    AuthCard,
     FormInput,
     GoogleOAuthButton,
     Spinner,
@@ -55,7 +56,6 @@ export default {
   },
   setup() {
     return {
-      lockupLogo: CHOPWIN_LOCKUP_LOGO,
       v$: useVuelidate(),
     };
   },
@@ -352,157 +352,136 @@ export default {
 </script>
 
 <template>
+  <!-- Regular Login Section -->
+  <AuthCard
+    v-if="!sessionsLimitReached && !mfaRequired && !mfaSetupRequired"
+    :title="globalConfig.installationName"
+    :subtitle="$t('LOGIN.SUBTITLE')"
+    :has-errored="loginApi.hasErrored"
+  >
+    <template #belowSubtitle>
+      <p v-if="showSignupLink" class="mt-2 text-sm text-n-slate-11">
+        {{ $t('COMMON.OR') }}
+        <router-link to="auth/signup" class="lowercase text-n-brand">
+          {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
+        </router-link>
+      </p>
+    </template>
+    <div v-if="!email" class="flex flex-col gap-8">
+      <div v-if="showGoogleOAuth || showSamlLogin" class="flex flex-col gap-4">
+        <GoogleOAuthButton v-if="showGoogleOAuth" />
+        <router-link
+          v-if="showSamlLogin"
+          to="/app/login/sso"
+          class="inline-flex items-center justify-center w-full px-4 py-3 rounded-md shadow-sm bg-n-background dark:bg-n-solid-3 ring-1 ring-inset ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2"
+        >
+          <Icon icon="i-lucide-lock-keyhole" class="size-5 text-n-slate-11" />
+          <span class="text-base font-medium ms-2 text-n-slate-12">
+            {{ $t('LOGIN.SAML.LABEL') }}
+          </span>
+        </router-link>
+        <SimpleDivider :label="$t('COMMON.OR')" class="uppercase" />
+      </div>
+      <form class="flex flex-col gap-8" @submit.prevent="submitFormLogin">
+        <div class="flex flex-col gap-5">
+          <FormInput
+            v-model="credentials.email"
+            name="email_address"
+            type="text"
+            data-testid="email_input"
+            :tabindex="1"
+            required
+            :label="$t('LOGIN.EMAIL.LABEL')"
+            :placeholder="$t('LOGIN.EMAIL.PLACEHOLDER')"
+            :has-error="v$.credentials.email.$error"
+            @input="v$.credentials.email.$touch"
+          />
+          <FormInput
+            v-model="credentials.password"
+            type="password"
+            name="password"
+            data-testid="password_input"
+            required
+            :tabindex="2"
+            :label="$t('LOGIN.PASSWORD.LABEL')"
+            :placeholder="$t('LOGIN.PASSWORD.PLACEHOLDER')"
+            :has-error="v$.credentials.password.$error"
+            @input="v$.credentials.password.$touch"
+          />
+        </div>
+        <div class="flex flex-col gap-4">
+          <NextButton
+            lg
+            type="submit"
+            data-testid="submit_button"
+            class="w-full"
+            :tabindex="3"
+            :label="$t('LOGIN.SUBMIT')"
+            :disabled="loginApi.showLoading"
+            :is-loading="loginApi.showLoading"
+          />
+          <router-link
+            v-if="!globalConfig.disableUserProfileUpdate"
+            to="auth/reset/password"
+            class="text-sm font-medium text-center text-n-slate-12 hover:text-n-brand"
+            tabindex="4"
+          >
+            {{ $t('LOGIN.FORGOT_PASSWORD') }}
+          </router-link>
+        </div>
+      </form>
+    </div>
+    <div v-else class="flex items-center justify-center">
+      <Spinner color-scheme="primary" size="" />
+    </div>
+  </AuthCard>
+
   <main
+    v-else
     class="flex flex-col items-center justify-center w-full min-h-screen px-4 py-12 bg-n-background"
   >
-    <!-- Regular Login Section -->
-    <section
-      v-if="!sessionsLimitReached && !mfaRequired && !mfaSetupRequired"
-      class="grid w-full max-w-md overflow-hidden bg-white md:max-w-4xl md:grid-cols-2 dark:bg-n-solid-2 rounded-3xl sm:shadow-lg"
-      :class="{ 'animate-wiggle': loginApi.hasErrored }"
-    >
-      <div class="flex items-center justify-center p-8 md:p-12 bg-n-brand">
-        <img
-          :src="lockupLogo"
-          :alt="globalConfig.installationName"
-          class="w-auto h-40 md:h-72"
-        />
-      </div>
-      <div class="flex flex-col gap-8 p-6 sm:p-10">
-        <div>
-          <h2 class="text-3xl font-bold uppercase font-heading text-n-slate-12">
-            {{ globalConfig.installationName }}
-          </h2>
-          <p class="mt-1 text-sm text-n-slate-11">
-            {{ $t('LOGIN.SUBTITLE') }}
-          </p>
-          <p v-if="showSignupLink" class="mt-2 text-sm text-n-slate-11">
-            {{ $t('COMMON.OR') }}
-            <router-link to="auth/signup" class="lowercase text-n-brand">
-              {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
-            </router-link>
-          </p>
-        </div>
-        <div v-if="!email" class="flex flex-col gap-8">
-          <div
-            v-if="showGoogleOAuth || showSamlLogin"
-            class="flex flex-col gap-4"
-          >
-            <GoogleOAuthButton v-if="showGoogleOAuth" />
-            <router-link
-              v-if="showSamlLogin"
-              to="/app/login/sso"
-              class="inline-flex items-center justify-center w-full px-4 py-3 rounded-md shadow-sm bg-n-background dark:bg-n-solid-3 ring-1 ring-inset ring-n-container focus:outline-offset-0 hover:bg-n-alpha-2"
-            >
-              <Icon
-                icon="i-lucide-lock-keyhole"
-                class="size-5 text-n-slate-11"
-              />
-              <span class="text-base font-medium ms-2 text-n-slate-12">
-                {{ $t('LOGIN.SAML.LABEL') }}
-              </span>
-            </router-link>
-            <SimpleDivider :label="$t('COMMON.OR')" class="uppercase" />
-          </div>
-          <form class="flex flex-col gap-8" @submit.prevent="submitFormLogin">
-            <div class="flex flex-col gap-5">
-              <FormInput
-                v-model="credentials.email"
-                name="email_address"
-                type="text"
-                data-testid="email_input"
-                :tabindex="1"
-                required
-                :label="$t('LOGIN.EMAIL.LABEL')"
-                :placeholder="$t('LOGIN.EMAIL.PLACEHOLDER')"
-                :has-error="v$.credentials.email.$error"
-                @input="v$.credentials.email.$touch"
-              />
-              <FormInput
-                v-model="credentials.password"
-                type="password"
-                name="password"
-                data-testid="password_input"
-                required
-                :tabindex="2"
-                :label="$t('LOGIN.PASSWORD.LABEL')"
-                :placeholder="$t('LOGIN.PASSWORD.PLACEHOLDER')"
-                :has-error="v$.credentials.password.$error"
-                @input="v$.credentials.password.$touch"
-              />
-            </div>
-            <div class="flex flex-col gap-4">
-              <NextButton
-                lg
-                type="submit"
-                data-testid="submit_button"
-                class="w-full"
-                :tabindex="3"
-                :label="$t('LOGIN.SUBMIT')"
-                :disabled="loginApi.showLoading"
-                :is-loading="loginApi.showLoading"
-              />
-              <router-link
-                v-if="!globalConfig.disableUserProfileUpdate"
-                to="auth/reset/password"
-                class="text-sm font-medium text-center text-n-slate-12 hover:text-n-brand"
-                tabindex="4"
-              >
-                {{ $t('LOGIN.FORGOT_PASSWORD') }}
-              </router-link>
-            </div>
-          </form>
-        </div>
-        <div v-else class="flex items-center justify-center">
-          <Spinner color-scheme="primary" size="" />
-        </div>
-      </div>
+    <img
+      :src="globalConfig.logo"
+      :alt="globalConfig.installationName"
+      class="block w-auto h-8 mx-auto dark:hidden"
+    />
+    <img
+      v-if="globalConfig.logoDark"
+      :src="globalConfig.logoDark"
+      :alt="globalConfig.installationName"
+      class="hidden w-auto h-8 mx-auto dark:block"
+    />
+
+    <!-- Session Limit Section -->
+    <section v-if="sessionsLimitReached" class="mt-11">
+      <SessionLimitOverlay
+        :sessions="limitedSessions"
+        @revoke="handleSessionRevoke"
+        @revoke-all="handleSessionRevokeAll"
+        @cancel="handleSessionLimitCancel"
+      />
     </section>
 
-    <template v-else>
-      <img
-        :src="globalConfig.logo"
-        :alt="globalConfig.installationName"
-        class="block w-auto h-8 mx-auto dark:hidden"
+    <!-- MFA Verification Section -->
+    <section v-else-if="mfaRequired" class="mt-11">
+      <MfaVerification
+        :mfa-token="mfaToken"
+        :verification-channel="verificationChannel"
+        @verified="handleMfaVerified"
+        @setup-required="handleMfaSetupRequired"
+        @cancel="handleMfaCancel"
       />
-      <img
-        v-if="globalConfig.logoDark"
-        :src="globalConfig.logoDark"
-        :alt="globalConfig.installationName"
-        class="hidden w-auto h-8 mx-auto dark:block"
+    </section>
+
+    <!-- Enforced MFA Setup Section -->
+    <section v-else class="mt-11">
+      <MfaEnforcedSetup
+        :mfa-setup-token="mfaSetupToken"
+        :provisioning-url="mfaProvisioningUrl"
+        :secret="mfaSecret"
+        @verified="handleMfaSetupVerified"
+        @cancel="handleMfaSetupCancel"
       />
-
-      <!-- Session Limit Section -->
-      <section v-if="sessionsLimitReached" class="mt-11">
-        <SessionLimitOverlay
-          :sessions="limitedSessions"
-          @revoke="handleSessionRevoke"
-          @revoke-all="handleSessionRevokeAll"
-          @cancel="handleSessionLimitCancel"
-        />
-      </section>
-
-      <!-- MFA Verification Section -->
-      <section v-else-if="mfaRequired" class="mt-11">
-        <MfaVerification
-          :mfa-token="mfaToken"
-          :verification-channel="verificationChannel"
-          @verified="handleMfaVerified"
-          @setup-required="handleMfaSetupRequired"
-          @cancel="handleMfaCancel"
-        />
-      </section>
-
-      <!-- Enforced MFA Setup Section -->
-      <section v-else class="mt-11">
-        <MfaEnforcedSetup
-          :mfa-setup-token="mfaSetupToken"
-          :provisioning-url="mfaProvisioningUrl"
-          :secret="mfaSecret"
-          @verified="handleMfaSetupVerified"
-          @cancel="handleMfaSetupCancel"
-        />
-      </section>
-    </template>
+    </section>
   </main>
 </template>

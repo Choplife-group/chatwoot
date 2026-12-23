@@ -1,50 +1,46 @@
+<% installation_name = GlobalConfig.get_value('INSTALLATION_NAME') %>
+<% input_class = 'block w-full rounded-md border-0 bg-n-alpha-black2 px-3 py-3 appearance-none shadow-sm outline outline-1 outline-n-weak hover:outline-n-slate-6 focus:outline-n-brand text-n-slate-12 placeholder:text-n-slate-10 sm:text-sm sm:leading-6' %>
 <!DOCTYPE html>
-<html>
+<html lang="<%= I18n.locale %>">
   <head>
+    <meta charset="utf-8">
     <meta name="robots" content="noindex">
-    <title>SuperAdmin | Chatwoot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= t('super_admin.login.page_title', installation_name: installation_name) %></title>
     <%= vite_client_tag %>
     <%= vite_javascript_tag 'superadmin' %>
   </head>
   <body>
-    <div class="h-full w-full antialiased">
-      <main class="flex flex-col bg-woot-25 min-h-screen w-full py-20 sm:px-6 lg:px-8 dark:bg-slate-900">
-        <section class="max-w-5xl mx-auto">
-          <img src="/brand-assets/logo.svg" alt="Chatwoot" class="mx-auto h-8 w-auto block dark:hidden">
-          <img src="/brand-assets/logo_dark.svg" alt="Chatwoot" class="mx-auto h-8 w-auto hidden dark:block">
-          <h2 class="mt-6 text-center text-3xl font-medium text-slate-900 dark:text-woot-50">
-            Howdy, admin 👋
-          </h2>
-        </section>
-        <section class="bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-slate-800 p-11 sm:shadow-lg sm:rounded-lg mb-8 mt-15">
+    <main class="flex flex-col items-center justify-center w-full min-h-screen px-4 py-12 antialiased font-inter bg-n-gray-3">
+      <section class="grid w-full max-w-md overflow-hidden bg-white md:max-w-4xl md:grid-cols-2 rounded-3xl sm:shadow-lg">
+        <div class="flex items-center justify-center p-8 md:p-12 bg-n-brand">
+          <img src="/brand-assets/chopwin_lockup.svg" alt="<%= installation_name %>" class="w-auto h-40 md:h-72">
+        </div>
+        <div class="flex flex-col justify-center gap-8 p-6 sm:p-10">
           <div>
-            <%= form_for(resource, as: resource_name, url: '/super_admin/sign_in') do |f| %>
-              <% if flash[:error].present? %>
-                <div data-alert class="rounded-md bg-red-500 p-4 text-white text-sm mb-5"><%= flash[:error] %></div>
-              <% end %>
-              <div class="mb-5">
-                <label for="email_address" class="flex justify-between text-sm font-medium leading-6 text-slate-900 dark:text-white">
-                Email Address
-                </label>
-                <div class="mt-1">
-                  <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: "Email eg: someone@example.com", class: "block w-full rounded-md border-0 px-3 py-3 appearance-none shadow-sm ring-1 ring-inset text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-woot-500 sm:text-sm sm:leading-6 outline-none dark:bg-slate-700 dark:ring-slate-600 dark:focus:ring-woot-500 ring-slate-200" %>
-                </div>
-              </div>
-              <div class="mb-5">
-                <label for="password" class="flex justify-between text-sm font-medium leading-6 text-slate-900 dark:text-white">
-                  Password
-                </label>
-                <div class="mt-1">
-                  <%= f.password_field :password, autocomplete: "current-password",  placeholder: "Password", class: "block w-full rounded-md border-0 px-3 py-3 appearance-none shadow-sm ring-1 ring-inset text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-woot-500 sm:text-sm sm:leading-6 outline-none dark:bg-slate-700 dark:ring-slate-600 dark:focus:ring-woot-500 ring-slate-200" %>
-                </div>
-              </div>
-              <button type="submit" class="flex items-center w-full justify-center rounded-md bg-woot-500 py-3 px-3 text-base font-medium text-white shadow-sm hover:bg-woot-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-woot-500 cursor-pointer">
-                <span>Login</span>
-              </button>
-            <% end %>
+            <h2 class="text-3xl font-bold uppercase font-heading text-n-slate-12"><%= t('super_admin.login.title') %></h2>
+            <p class="mt-1 text-sm text-n-slate-11"><%= t('super_admin.login.subtitle', installation_name: installation_name) %></p>
           </div>
-        </section>
-      </main>
-    </div>
+          <%= form_for(resource, as: resource_name, url: '/super_admin/sign_in', html: { class: 'flex flex-col gap-8' }) do |f| %>
+            <% if flash[:error].present? %>
+              <div data-alert class="p-4 text-sm rounded-md bg-n-ruby-3 text-n-ruby-11"><%= flash[:error] %></div>
+            <% end %>
+            <div class="flex flex-col gap-5">
+              <div class="space-y-1">
+                <%= f.label :email, t('super_admin.login.email.label'), class: 'block text-sm font-medium leading-6 text-n-slate-12' %>
+                <%= f.email_field :email, autofocus: true, autocomplete: 'email', placeholder: t('super_admin.login.email.placeholder'), class: input_class %>
+              </div>
+              <div class="space-y-1">
+                <%= f.label :password, t('super_admin.login.password.label'), class: 'block text-sm font-medium leading-6 text-n-slate-12' %>
+                <%= f.password_field :password, autocomplete: 'current-password', placeholder: t('super_admin.login.password.placeholder'), class: input_class %>
+              </div>
+            </div>
+            <button type="submit" class="flex items-center justify-center w-full h-12 px-5 text-base rounded-lg cursor-pointer bg-n-brand text-n-off-white hover:brightness-110 focus-visible:brightness-110">
+              <%= t('super_admin.login.submit') %>
+            </button>
+          <% end %>
+        </div>
+      </section>
+    </main>
   </body>
 </html>
