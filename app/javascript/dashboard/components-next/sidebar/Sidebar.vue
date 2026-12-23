@@ -144,10 +144,13 @@ const toggleShortcutModalFn = show => {
 
 useSidebarKeyboardShortcuts(toggleShortcutModalFn);
 
-const expandedItem = ref(null);
+// Groups stay open until the user closes them, so several can be open at once
+const expandedItems = ref([]);
 
-const setExpandedItem = name => {
-  expandedItem.value = expandedItem.value === name ? null : name;
+const toggleExpandedItem = name => {
+  expandedItems.value = expandedItems.value.includes(name)
+    ? expandedItems.value.filter(item => item !== name)
+    : [...expandedItems.value, name];
 };
 
 const {
@@ -171,8 +174,8 @@ const startX = ref(0);
 const startWidth = ref(0);
 
 provideSidebarContext({
-  expandedItem,
-  setExpandedItem,
+  expandedItems,
+  toggleExpandedItem,
   isCollapsed: isEffectivelyCollapsed,
   sidebarWidth,
   isResizing,
