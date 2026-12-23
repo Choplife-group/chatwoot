@@ -791,7 +791,7 @@ Rails.application.routes.draw do
       end
 
       # order of resources affect the order of sidebar navigation in super admin
-      resources :accounts, only: [:index, :new, :create, :show, :edit, :update, :destroy] do
+      resources :accounts, only: [:index, :new, :create, :show, :edit, :update] do
         post :seed, on: :member
         post :reset_cache, on: :member
       end

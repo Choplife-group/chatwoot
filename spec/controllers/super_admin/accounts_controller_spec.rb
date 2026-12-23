@@ -215,26 +215,4 @@ RSpec.describe 'Super Admin accounts API', type: :request do
       end
     end
   end
-
-  describe 'DELETE /super_admin/accounts/{account_id}' do
-    context 'when it is an unauthenticated user' do
-      it 'returns unauthorized' do
-        delete "/super_admin/accounts/#{account.id}"
-        expect(response).to have_http_status(:redirect)
-      end
-    end
-
-    context 'when it is an authenticated user' do
-      it 'Deletes the account' do
-        total_accounts = Account.count
-        sign_in(super_admin, scope: :super_admin)
-
-        perform_enqueued_jobs(only: DeleteObjectJob) do
-          delete "/super_admin/accounts/#{account.id}"
-        end
-
-        expect(Account.count).to eq(total_accounts - 1)
-      end
-    end
-  end
 end

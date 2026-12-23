@@ -21,8 +21,8 @@ const props = defineProps({
 });
 
 const {
-  expandedItem,
-  setExpandedItem,
+  expandedItems,
+  toggleExpandedItem,
   resolvePath,
   resolvePermissions,
   resolveFeatureFlag,
@@ -45,7 +45,7 @@ const navigableChildren = computed(() => {
 
 const route = useRoute();
 const router = useRouter();
-const isExpanded = computed(() => expandedItem.value === props.name);
+const isExpanded = computed(() => expandedItems.value.includes(props.name));
 const isExpandable = computed(() => props.children);
 const hasChildren = computed(
   () => Array.isArray(props.children) && props.children.length > 0
@@ -225,13 +225,13 @@ const toggleTrigger = () => {
     const firstItem = accessibleItems.value[0];
     router.push(firstItem.to);
   }
-  setExpandedItem(props.name);
+  toggleExpandedItem(props.name);
 };
 
 onMounted(async () => {
   await nextTick();
-  if (hasActiveChild.value) {
-    setExpandedItem(props.name);
+  if (hasActiveChild.value && !isExpanded.value) {
+    toggleExpandedItem(props.name);
   }
   window.addEventListener('blur', handleWindowBlur);
   document.addEventListener('mouseleave', handleWindowBlur);
@@ -246,7 +246,7 @@ watch(
   hasActiveChild,
   hasNewActiveChild => {
     if (hasNewActiveChild && !isExpanded.value) {
-      setExpandedItem(props.name);
+      toggleExpandedItem(props.name);
     }
   },
   { once: true }
