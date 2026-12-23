@@ -1,20 +1,25 @@
 name: CHOPLIFE-GHCR
 
-# Choplife fork: build Chatwoot and push to ghcr.io/choplife-group/chatwoot for the Hetzner clusters.
+# Choplife: build Chatwoot and push to ghcr.io/choplife-group/chatwoot for the Hetzner clusters.
 #
-#   push to develop        → :dev + :sha-<sha>   (Keel auto-rolls cs.chopwin.dev)
-#   push tag v*            → :<tag>              (pin in prod: cs.chopwin.com)
-#   workflow_dispatch ref  → :<ref>              (e.g. ref=v4.18.0 builds an upstream release tag
-#                                                 that doesn't contain this workflow file)
+#   push to develop                     → :dev + :sha-<sha>   (Keel auto-rolls cs.chopwin.dev)
+#   Run workflow, release_tag=vX.Y.Z-cl.N → creates the tag on the chosen branch if missing,
+#                                          builds :<tag>      (Keel auto-rolls cs.chopwin.com)
+#   push tag vX.Y.Z-cl.N                → :<tag>              (same as above, tag made by hand)
+#   Run workflow, release_tag empty     → rebuilds the chosen branch (:dev for develop,
+#                                          :<branch> otherwise)
+#
+# Release tags MUST be vX.Y.Z-cl.N. Prod's Keel runs with pre-release matching off, so a plain
+# vX.Y.Z image would outrank every vX.Y.Z-cl.N and Keel would move prod onto a stock upstream
+# build. Any other v* tag fails here and is never pushed to the registry.
 #
 # Builds the COMMUNITY EDITION: enterprise/ is stripped before the build (same as upstream's
 # publish_foss_docker.yml). enterprise/ is under Chatwoot's commercial licence — never ship it.
 # Our own customisations (branding, HIDE_POWERED_BY, …) live in the MIT-licensed code.
 # amd64 only — the Hetzner nodes are x86.
-# Upstream's own workflows are disabled in this fork (Actions → disabled), not deleted,
-# so upstream merges stay conflict-free.
 #
-# Auth: the built-in GITHUB_TOKEN can push to this org's GHCR — no extra secrets.
+# Auth: the built-in GITHUB_TOKEN can push to this org's GHCR — no extra secrets. A tag pushed
+# with GITHUB_TOKEN does not trigger this workflow again, so a dispatched release builds once.
 
 on:
   push:
@@ -22,17 +27,17 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'Git ref to build (branch/tag/sha). Image tag = ref with / → -'
-        required: true
-        default: develop
+      release_tag:
+        description: 'Release tag vX.Y.Z-cl.N (created on the branch above if missing). Leave empty to just rebuild the branch.'
+        required: false
+        default: ''
 
 permissions:
-  contents: read
+  contents: write    # push the release tag
   packages: write
 
 concurrency:
-  group: ghcr-${{ github.event.inputs.ref || github.ref }}
+  group: ghcr-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -44,19 +49,59 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Resolve release tag
+        id: rel
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          TAG=""
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          fi
+          if [ -n "$TAG" ] && ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-cl\.[0-9]+$'; then
+            echo "::error::'$TAG' is not a release tag. Use vX.Y.Z-cl.N (e.g. v4.18.0-cl.3). Plain vX.Y.Z would outrank every -cl.N in Keel and move prod onto a stock upstream build."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      # Dispatch: the commit of the branch picked in "Use workflow from".
       - uses: actions/checkout@v4
+
+      - name: Create & push release tag if missing
+        if: steps.rel.outputs.tag != '' && github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists on origin — building it as-is."
+          else
+            echo "Creating ${TAG} at ${GITHUB_SHA} (from ${GITHUB_REF_NAME})."
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Release ${TAG}"
+            git push origin "refs/tags/${TAG}"
+          fi
+
+      - name: Check out the release tag
+        if: steps.rel.outputs.tag != ''
+        uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.ref || github.ref }}
+          ref: refs/tags/${{ steps.rel.outputs.tag }}
 
       - name: Image tags
         id: tags
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
         run: |
-          REF="${{ github.event.inputs.ref || github.ref_name }}"
           SHA=$(git rev-parse HEAD)
-          if [ "$REF" = "develop" ]; then
+          if [ -n "$TAG" ]; then
+            TAGS="${IMAGE}:${TAG},${IMAGE}:sha-${SHA}"
+          elif [ "$GITHUB_REF_NAME" = "develop" ]; then
             TAGS="${IMAGE}:dev,${IMAGE}:sha-${SHA}"
           else
-            TAGS="${IMAGE}:$(echo "$REF" | sed 's/\//-/g'),${IMAGE}:sha-${SHA}"
+            TAGS="${IMAGE}:$(echo "$GITHUB_REF_NAME" | sed 's/\//-/g'),${IMAGE}:sha-${SHA}"
           fi
           echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
